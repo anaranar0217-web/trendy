@@ -56,6 +56,29 @@ test("catalog is public and supports category and search filters", async () => {
   assert.equal(body[0].id, firstProduct.id);
 });
 
+test("Live Server can make API requests from its local development origin", async () => {
+  const allowed = await fetch(`${baseUrl}/api/auth/login`, {
+    method: "OPTIONS",
+    headers: {
+      Origin: "http://127.0.0.1:5500",
+      "Access-Control-Request-Method": "POST",
+      "Access-Control-Request-Headers": "content-type,authorization"
+    }
+  });
+  assert.equal(allowed.status, 204);
+  assert.equal(allowed.headers.get("access-control-allow-origin"), "http://127.0.0.1:5500");
+
+  const rejected = await fetch(`${baseUrl}/api/auth/login`, {
+    method: "OPTIONS",
+    headers: {
+      Origin: "https://untrusted.example",
+      "Access-Control-Request-Method": "POST",
+      "Access-Control-Request-Headers": "content-type"
+    }
+  });
+  assert.equal(rejected.headers.get("access-control-allow-origin"), null);
+});
+
 test("new black products use individual images and refresh only untouched starter products", async () => {
   const asset = await fetch(`${baseUrl}/images/trendy-black-jacket.jpg`);
   assert.equal(asset.status, 200);

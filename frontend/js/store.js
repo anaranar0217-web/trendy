@@ -2,6 +2,9 @@
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+const API_BASE_URL = /^(localhost|127\.0\.0\.1):5500$/.test(window.location.host)
+  ? "http://localhost:3000"
+  : "";
 const money = (amount) => `${new Intl.NumberFormat("mn-MN", { maximumFractionDigits: 0 }).format(Number(amount) || 0)}₮`;
 const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (character) => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
@@ -61,7 +64,7 @@ function saveSession(session) {
 async function api(url, options = {}) {
   const headers = { ...(options.body ? { "Content-Type": "application/json" } : {}), ...options.headers };
   if (state.token) headers.Authorization = `Bearer ${state.token}`;
-  const response = await fetch(url, { ...options, headers });
+  const response = await fetch(`${API_BASE_URL}${url}`, { ...options, headers });
   if (response.status === 204) return null;
   const result = await response.json().catch(() => ({}));
   if (!response.ok) {

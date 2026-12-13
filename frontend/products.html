@@ -3,101 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Trendy - Бүх бараа</title>
-    <link rel="stylesheet" href="css/style.css">
-    <style>
-        .shop-container { max-width: 1200px; margin: 30px auto; padding: 0 20px; }
-        .filter-bar { 
-            display: flex; flex-wrap: wrap; gap: 15px; 
-            background: #f8f9fa; padding: 20px; border-radius: 8px; margin-bottom: 30px; 
-        }
-        .filter-bar input, .filter-bar select, .filter-bar button {
-            padding: 10px 15px; border: 1px solid #ddd; border-radius: 6px; font-size: 15px;
-        }
-        .filter-bar input { flex: 1; min-width: 200px; }
-        .filter-bar button { background: #111; color: white; border: none; cursor: pointer; }
-        .filter-bar button:hover { background: #333; }
-        .products-grid {
-            display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 25px;
-        }
-        .product-card {
-            border: 1px solid #eee; border-radius: 8px; padding: 15px; text-align: center;
-            transition: transform 0.2s, box-shadow 0.2s; background: white;
-            display: flex; flex-direction: column; justify-content: space-between;
-        }
-        .product-card:hover { transform: translateY(-4px); box-shadow: 0 6px 15px rgba(0,0,0,0.08); }
-        .product-card img { width: 100%; height: 220px; object-fit: cover; border-radius: 6px; background: #f4f4f4; }
-        .product-card h3 { margin: 12px 0 6px; font-size: 18px; }
-        .product-card p.desc { color: #666; font-size: 13px; margin-bottom: 10px; }
-        .product-card .price { font-weight: bold; font-size: 17px; color: #222; margin-bottom: 12px; }
-        .product-card button {
-            width: 100%; padding: 10px; background: #111; color: white; border: none;
-            border-radius: 6px; cursor: pointer; font-size: 14px;
-        }
-        .product-card button:hover { background: #27ae60; }
-    </style>
+    <meta http-equiv="refresh" content="0;url=index.html#shop">
+    <title>Trendy — Бараанууд</title>
 </head>
 <body>
-    <header>
-        <div class="logo">Trendy</div>
-        <nav>
-            <a href="index.html">Нүүр</a>
-            <a href="products.html">Бараанууд</a>
-            <a href="cart.html">Сагс (<span id="cart-count">0</span>)</a>
-            <a href="login.html" id="auth-link">Нэвтрэх</a>
-        </nav>
-    </header>
-
-    <div class="shop-container">
-        <h2>Бүх загварууд</h2>
-        
-        <div class="filter-bar">
-            <input type="text" id="search-input" placeholder="Барааны нэрээр хайх...">
-            <select id="category-select">
-                <option value="">Бүх ангилал</option>
-                <option value="1">Эрэгтэй хувцас</option>
-                <option value="2">Эмэгтэй хувцас</option>
-                <option value="3">Өдөр тутмын (Casual)</option>
-                <option value="4">Гадуур хувцас</option>
-                <option value="5">Аксесуар</option>
-            </select>
-            <select id="sort-select">
-                <option value="">Эрэмбэлэх</option>
-                <option value="asc">Үнэ: Багаас их рүү</option>
-                <option value="desc">Үнэ: Ихээс бага руу</option>
-            </select>
-            <button id="search-btn">Хайх</button>
-        </div>
-
-        <div class="products-grid" id="product-list"></div>
-    </div>
-
-    <script src="js/app.js"></script>
-    <script>
-        // Үнээр эрэмбэлэх нэмэлт функц
-        document.getElementById('sort-select').addEventListener('change', async (e) => {
-            const sortOrder = e.target.value;
-            const searchValue = document.getElementById('search-input').value;
-            const categoryValue = document.getElementById('category-select').value;
-
-            try {
-                let url = `http://localhost:3000/api/products?search=${encodeURIComponent(searchValue)}`;
-                if (categoryValue) url += `&category_id=${categoryValue}`;
-
-                const res = await fetch(url);
-                let products = await res.json();
-
-                if (sortOrder === 'asc') {
-                    products.sort((a, b) => Number(a.price) - Number(b.price));
-                } else if (sortOrder === 'desc') {
-                    products.sort((a, b) => Number(b.price) - Number(a.price));
-                }
-
-                displayProducts(products);
-            } catch (err) {
-                console.error(err);
-            }
-        });
-    </script>
+    <p>Trendy бараанууд руу шилжиж байна. <a href="index.html#shop">Энд дарна уу</a>.</p>
+    <script>window.location.replace("index.html#shop");</script>
 </body>
 </html>

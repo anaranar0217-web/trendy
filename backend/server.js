@@ -3,6 +3,7 @@ const { createHash, randomBytes } = require("node:crypto");
 require("dotenv").config();
 const express = require("express");
 const helmet = require("helmet");
+const cors = require("cors");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const rateLimit = require("express-rate-limit");
@@ -18,6 +19,10 @@ function createApp(store) {
   const app = express();
   app.disable("x-powered-by");
   app.use(helmet({ contentSecurityPolicy: false }));
+  app.use(cors({
+    origin: (origin, callback) => callback(null, !origin || /^http:\/\/(?:localhost|127\.0\.0\.1):5500$/.test(origin)),
+    allowedHeaders: ["Content-Type", "Authorization"]
+  }));
   app.use(express.json({ limit: "1mb" }));
 
   const authenticate = async (req, res, next) => {
