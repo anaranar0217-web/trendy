@@ -157,9 +157,9 @@ a { color: inherit; text-decoration: none; }
 .forgot-password-link:hover { color: var(--ink); }
 .reset-link-container { display: grid; gap: 10px; }
 .reset-link-container small { color: var(--muted); font-size: 10px; line-height: 1.6; }
-.modal form input:not([type="checkbox"]), .modal form textarea { width: 100%; min-height: 40px; padding: 10px; border: 1px solid var(--line); outline: 0; background: #fffdfa; font-size: 11px; }
+.modal form input:not([type="checkbox"]), .modal form select, .modal form textarea { width: 100%; min-height: 40px; padding: 10px; border: 1px solid var(--line); outline: 0; background: #fffdfa; font-size: 11px; }
 .modal form textarea { resize: vertical; }
-.modal form input:focus, .modal form textarea:focus { border-color: #9b9387; }
+.modal form input:focus, .modal form select:focus, .modal form textarea:focus { border-color: #9b9387; }
 .form-message { min-height: 16px; margin: 0; color: #a54f3b; font-size: 10px; }
 .cart-modal { top: 0; right: 0; bottom: 0; width: min(500px, 100vw); max-height: 100vh; height: 100vh; margin: 0 0 0 auto; padding: 35px; }
 .cart-modal[open] { animation: slide-in .22s ease-out; }
@@ -333,7 +333,7 @@ a { color: inherit; text-decoration: none; }
 .orders-table select, .orders-table button { border-color: #454247; background: #171719; color: var(--ink); }
 .modal { background: #171719; color: var(--ink); }
 .modal::backdrop { background: rgba(0,0,0,.78); }
-.modal form input:not([type="checkbox"]), .modal form textarea { border-color: #39373a; background: #0d0d0f; color: var(--ink); }
+.modal form input:not([type="checkbox"]), .modal form select, .modal form textarea { border-color: #39373a; background: #0d0d0f; color: var(--ink); }
 .modal form input::placeholder, .modal form textarea::placeholder { color: #777377; }
 .auth-tab { color: #aaa6a8; }
 .auth-tab.active { border-color: var(--accent); color: #fff; }

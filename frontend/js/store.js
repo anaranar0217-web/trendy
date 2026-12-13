@@ -109,6 +109,23 @@ function renderFilters() {
   ).join("");
 }
 
+function populateCategorySelect(select, selectedCategory = "") {
+  const categories = [...new Set([...state.categories, selectedCategory].filter(Boolean))];
+  select.innerHTML = `<option value="">Ангилал сонгох</option>${categories.map((category) =>
+    `<option value="${escapeHtml(category)}">${escapeHtml(category)}</option>`
+  ).join("")}`;
+  select.value = selectedCategory;
+}
+
+function populateBadgeSelect(select, selectedBadge = "") {
+  const badges = ["", "ШИНЭ", "ЭРЭЛТТЭЙ", "ХЯМДРАЛ"];
+  if (selectedBadge && !badges.includes(selectedBadge)) badges.push(selectedBadge);
+  select.innerHTML = badges.map((badge) =>
+    `<option value="${escapeHtml(badge)}">${escapeHtml(badge || "Шошгогүй")}</option>`
+  ).join("");
+  select.value = selectedBadge;
+}
+
 function visibleProducts() {
   let items = [...state.products];
   if (state.category !== "Бүгд") items = items.filter((product) => product.category === state.category);
@@ -282,9 +299,10 @@ async function loadAdmin() {
 function openProductForm(product = null) {
   const form = $("#product-form");
   form.reset();
+  populateCategorySelect(form.elements.category, product?.category || "");
+  populateBadgeSelect(form.elements.badge, product?.badge || "");
   form.elements.id.value = product?.id || "";
   form.elements.name.value = product?.name || "";
-  form.elements.category.value = product?.category || "";
   form.elements.description.value = product?.description || "";
   form.elements.price.value = product?.price || "";
   form.elements.stock.value = product?.stock ?? 0;
@@ -315,6 +333,7 @@ function updateProductImagePreview() {
 
 function addBulkProductRow() {
   const row = $("#bulk-product-row-template").content.firstElementChild.cloneNode(true);
+  populateCategorySelect(row.querySelector('[name="category"]'));
   $("#bulk-product-rows").append(row);
   updateBulkProductRowLabels();
   row.querySelector('[name="name"]').focus();
@@ -355,7 +374,7 @@ async function saveBulkProducts(form) {
   }
 
   for (const row of filledRows) {
-    const invalidInput = [...row.querySelectorAll("input")].find((input) => !input.checkValidity());
+    const invalidInput = [...row.querySelectorAll("input, select")].find((input) => !input.checkValidity());
     if (invalidInput) {
       invalidInput.reportValidity();
       return;
@@ -369,7 +388,7 @@ async function saveBulkProducts(form) {
   let saved = 0;
   try {
     for (const row of filledRows) {
-      const body = Object.fromEntries([...row.querySelectorAll("input")].map((input) => [input.name, input.value.trim()]));
+      const body = Object.fromEntries([...row.querySelectorAll("input, select")].map((input) => [input.name, input.value.trim()]));
       body.badge = "";
       body.featured = false;
       try {

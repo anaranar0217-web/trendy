@@ -176,8 +176,7 @@
       <form id="product-form">
         <input name="id" type="hidden">
         <label>Барааны нэр<input name="name" required minlength="2" maxlength="140"></label>
-        <label>Ангилал<input name="category" required list="category-options" maxlength="60" placeholder="Жишээ: Цамц"></label>
-        <datalist id="category-options"><option>Гадуур хувцас</option><option>Цамц</option><option>Өмд</option><option>Цүнх</option><option>Гутал</option></datalist>
+        <label>Ангилал<select name="category" required></select></label>
         <label>Тайлбар<textarea name="description" rows="3" maxlength="2000"></textarea></label>
         <div class="form-row"><label>Үнэ (₮)<input name="price" type="number" min="1000" step="1000" required></label><label>Үлдэгдэл<input name="stock" type="number" min="0" step="1" required></label></div>
         <label>Зургийн шууд URL<input name="imageUrl" type="url" placeholder="https://.../zurag.jpg" aria-describedby="product-image-help"></label>
@@ -186,7 +185,12 @@
           <img id="product-image-preview" alt="Барааны зургийн урьдчилсан харагдац" hidden>
           <small id="product-image-preview-message" role="status"></small>
         </div>
-        <label>Шошго<input name="badge" maxlength="40" placeholder="ШИНЭ, ЭРЭЛТТЭЙ..."></label>
+        <label>Шошго<select name="badge">
+          <option value="">Шошгогүй</option>
+          <option value="ШИНЭ">ШИНЭ</option>
+          <option value="ЭРЭЛТТЭЙ">ЭРЭЛТТЭЙ</option>
+          <option value="ХЯМДРАЛ">ХЯМДРАЛ</option>
+        </select></label>
         <label class="checkbox-label"><input name="featured" type="checkbox"> Онцлох бараа болгох</label>
         <p class="form-message" id="product-message" role="alert"></p>
         <button class="button button-dark button-full">Хадгалах</button>
@@ -198,7 +202,6 @@
       <p class="eyebrow">АДМИН · БАРАА НЭМЭХ</p><h2>Олноор нэмэх.</h2>
       <p class="modal-intro">Бараа бүрийн нэр, ангилал, үнэ, үлдэгдлийг оруулна. Зургийн URL болон тайлбар заавал биш. Хоосон мөрийг алгасана.</p>
       <form id="bulk-product-form" novalidate>
-        <datalist id="bulk-category-options"><option>Гадуур хувцас</option><option>Цамц</option><option>Өмд</option><option>Цүнх</option><option>Гутал</option><option>Аксесуар</option></datalist>
         <div id="bulk-product-rows" class="bulk-product-rows"></div>
         <button class="button button-outline button-full" id="add-bulk-product-row" type="button">＋ Дараагийн барааны мөр</button>
         <p class="form-message" id="bulk-product-message" role="status" aria-live="polite"></p>
@@ -212,7 +215,7 @@
         <button class="bulk-product-remove" type="button" aria-label="Энэ мөрийг арилгах">Мөр арилгах ×</button>
         <div class="form-row">
           <label>Барааны нэр<input name="name" required minlength="2" maxlength="140"></label>
-          <label>Ангилал<input name="category" required list="bulk-category-options" maxlength="60" placeholder="Жишээ: Цамц"></label>
+          <label>Ангилал<select name="category" required></select></label>
         </div>
         <div class="form-row">
           <label>Үнэ (₮)<input name="price" type="number" min="1000" step="1000" required></label>
