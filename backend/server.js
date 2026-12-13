@@ -7,7 +7,7 @@ const cors = require("cors");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const rateLimit = require("express-rate-limit");
-const { Store } = require("./db");
+const { Store, DEFAULT_HERO_IMAGE } = require("./db");
 const mailer = require("./mailer");
 
 const PORT = Number(process.env.PORT || 3000);
@@ -18,7 +18,10 @@ const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 function createApp(store) {
   const app = express();
   app.disable("x-powered-by");
-  app.use(helmet({ contentSecurityPolicy: false }));
+  app.use(helmet({
+    contentSecurityPolicy: false,
+    crossOriginResourcePolicy: { policy: "cross-origin" }
+  }));
   app.use(cors({
     origin: (origin, callback) => callback(null, !origin || /^http:\/\/(?:localhost|127\.0\.0\.1):5500$/.test(origin)),
     allowedHeaders: ["Content-Type", "Authorization"]
@@ -70,6 +73,13 @@ function createApp(store) {
   });
 
   app.get("/api/health", (_req, res) => res.json({ ok: true, database: store.mysql ? "mysql" : "local" }));
+  app.get("/api/settings", async (_req, res, next) => {
+    try {
+      res.json({ heroImage: (await store.getSetting("hero_image")) || DEFAULT_HERO_IMAGE });
+    } catch (error) {
+      next(error);
+    }
+  });
   app.get("/api/categories", async (_req, res, next) => {
     try {
       const products = await store.listProducts();
@@ -242,6 +252,18 @@ function createApp(store) {
       next(error);
     }
   });
+  app.put("/api/admin/settings/hero-image", authenticate, adminOnly, async (req, res, next) => {
+    try {
+      const heroImage = String(req.body.heroImage || "").trim();
+      if (!heroImage || !isAllowedImageUrl(heroImage)) {
+        return res.status(400).json({ error: "Нүүрний зургийн /images/... зам эсвэл http://, https:// холбоос оруулна уу." });
+      }
+      await store.setSetting("hero_image", heroImage);
+      return res.json({ heroImage });
+    } catch (error) {
+      return next(error);
+    }
+  });
   app.post("/api/admin/products", authenticate, adminOnly, async (req, res, next) => {
     try {
       const product = validateProduct(req.body);
@@ -317,8 +339,30 @@ function validateProduct(input) {
   if (description.length > 2000) return { error: "Тайлбар 2000 тэмдэгтээс урт байж болохгүй." };
   if (!Number.isFinite(price) || price <= 0 || price > 1000000000) return { error: "Барааны үнийг зөв оруулна уу." };
   if (!Number.isSafeInteger(stock) || stock < 0 || stock > 1000000) return { error: "Үлдэгдлийг зөв оруулна уу." };
-  if (imageUrl && !/^https?:\/\//i.test(imageUrl)) return { error: "Зургийн хаяг http:// эсвэл https://-ээр эхэлнэ." };
+  if (imageUrl && !isAllowedImageUrl(imageUrl)) {
+    return { error: "Зургийн хаяг /images/... зам эсвэл http://, https:// холбоос байна." };
+  }
   return { name, category, description, price, imageUrl, badge, stock, featured: Boolean(input.featured) };
+}
+
+function isAllowedImageUrl(value) {
+  if (/^https?:\/\//i.test(value)) {
+    try {
+      return ["http:", "https:"].includes(new URL(value).protocol);
+    } catch {
+      return false;
+    }
+  }
+  if (!value.startsWith("/") || value.startsWith("//") || value.includes("\\") || /[\u0000-\u001f]/.test(value)) {
+    return false;
+  }
+  try {
+    const rawPath = value.split(/[?#]/, 1)[0];
+    const pathname = decodeURIComponent(rawPath);
+    return !pathname.split("/").some((segment) => segment === "." || segment === "..");
+  } catch {
+    return false;
+  }
 }
 
 async function main() {

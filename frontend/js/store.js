@@ -14,6 +14,7 @@ const imageFallback = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/s
 const state = {
   products: [],
   categories: [],
+  heroImage: "",
   category: "Бүгд",
   search: "",
   sort: "featured",
@@ -86,9 +87,14 @@ function showToast(message) {
 
 async function loadStore() {
   try {
-    const [products, categories] = await Promise.all([api("/api/products"), api("/api/categories")]);
+    const [products, categories, settings] = await Promise.all([
+      api("/api/products"), api("/api/categories"), api("/api/settings")
+    ]);
     state.products = products;
     state.categories = categories;
+    state.heroImage = settings.heroImage;
+    delete $("#hero-image").dataset.fallback;
+    $("#hero-image").src = resolveImageUrl(state.heroImage);
     const visibleCategories = ["Бүгд", ...categories];
     if (!visibleCategories.includes(state.category)) state.category = "Бүгд";
     renderFilters();
@@ -126,6 +132,18 @@ function populateBadgeSelect(select, selectedBadge = "") {
   select.value = selectedBadge;
 }
 
+function resolveImageUrl(imageUrl) {
+  const value = String(imageUrl || "").trim();
+  return API_BASE_URL && value.startsWith("/") ? `${API_BASE_URL}${value}` : value;
+}
+
+function updateHeroImagePreview() {
+  const image = $("#hero-image-preview");
+  const value = $("#hero-image-url").value.trim();
+  if (value) image.src = resolveImageUrl(value);
+  else image.removeAttribute("src");
+}
+
 function visibleProducts() {
   let items = [...state.products];
   if (state.category !== "Бүгд") items = items.filter((product) => product.category === state.category);
@@ -142,10 +160,11 @@ function visibleProducts() {
 function renderProducts() {
   const items = visibleProducts();
   $("#empty-products").hidden = items.length > 0;
-  $("#product-grid").innerHTML = items.map((product) => `
+  const grid = $("#product-grid");
+  grid.innerHTML = items.map((product) => `
     <article class="product-card">
       <div class="product-image-wrap">
-        <img class="product-image" src="${escapeHtml(product.imageUrl)}" alt="${escapeHtml(product.name)}" loading="lazy">
+        <img class="product-image" src="${escapeHtml(resolveImageUrl(product.imageUrl))}" alt="${escapeHtml(product.name)}" loading="lazy">
         ${product.badge ? `<span class="product-badge">${escapeHtml(product.badge)}</span>` : ""}
         <button class="add-to-cart" data-add-product="${escapeHtml(product.id)}" ${Number(product.stock) < 1 ? "disabled" : ""}>
           ${Number(product.stock) < 1 ? "Дууссан" : "Сагсанд нэмэх ＋"}
@@ -156,6 +175,27 @@ function renderProducts() {
         <p class="product-price">${money(product.price)}</p>
       </div>
     </article>`).join("");
+  const scrollBehavior = grid.style.scrollBehavior;
+  grid.style.scrollBehavior = "auto";
+  grid.scrollLeft = 0;
+  grid.style.scrollBehavior = scrollBehavior;
+  updateProductCarouselControls();
+}
+
+function updateProductCarouselControls() {
+  const grid = $("#product-grid");
+  const controls = $(".carousel-controls");
+  const previous = $("#products-previous");
+  const next = $("#products-next");
+  const maxScroll = Math.max(0, grid.scrollWidth - grid.clientWidth);
+  const overflows = maxScroll > 1;
+  const pageStep = Math.max(1, grid.clientWidth);
+  const totalPages = overflows ? Math.ceil(maxScroll / pageStep) + 1 : 1;
+  const currentPage = Math.min(totalPages, Math.round(grid.scrollLeft / pageStep) + 1);
+  $("#products-page-indicator").textContent = `${currentPage} / ${totalPages}`;
+  controls.hidden = !overflows;
+  previous.disabled = !overflows || grid.scrollLeft <= 1;
+  next.disabled = !overflows || grid.scrollLeft >= maxScroll - 1;
 }
 
 function renderCartCount() {
@@ -195,7 +235,7 @@ function renderCart() {
   root.innerHTML = `
     <div class="cart-list">${lines.map(({ product, quantity }) => `
       <article class="cart-item">
-        <img src="${escapeHtml(product.imageUrl)}" alt="${escapeHtml(product.name)}">
+        <img src="${escapeHtml(resolveImageUrl(product.imageUrl))}" alt="${escapeHtml(product.name)}">
         <div><h3>${escapeHtml(product.name)}</h3><small>${escapeHtml(product.category)}</small>
           <div class="quantity-control">
             <button type="button" aria-label="Хасах" data-cart-change="${escapeHtml(product.id)}" data-quantity="-1">−</button>
@@ -276,9 +316,12 @@ async function loadAccount() {
 }
 
 async function loadAdmin() {
-  const [stats, orders, products] = await Promise.all([
-    api("/api/admin/stats"), api("/api/orders"), api("/api/products")
+  const [stats, orders, products, settings] = await Promise.all([
+    api("/api/admin/stats"), api("/api/orders"), api("/api/products"), api("/api/settings")
   ]);
+  state.heroImage = settings.heroImage;
+  $("#hero-image-url").value = settings.heroImage;
+  $("#hero-image-preview").src = resolveImageUrl(settings.heroImage);
   $("#admin-stats").innerHTML = [
     ["Нийт бараа", stats.products],
     ["Захиалга", stats.orders],
@@ -325,7 +368,7 @@ function updateProductImagePreview() {
   previewWrap.hidden = !url;
   if (url) {
     message.textContent = "Зургийг ачаалж байна…";
-    preview.src = url;
+    preview.src = resolveImageUrl(url);
   } else {
     preview.removeAttribute("src");
   }
@@ -356,7 +399,7 @@ function updateBulkProductPreview(row) {
   previewWrap.hidden = !url;
   if (url) {
     message.textContent = "Зургийг ачаалж байна…";
-    preview.src = url;
+    preview.src = resolveImageUrl(url);
   } else {
     preview.removeAttribute("src");
   }
@@ -436,6 +479,12 @@ document.addEventListener("click", async (event) => {
     renderFilters();
     renderProducts();
     $("#shop").scrollIntoView({ behavior: "smooth" });
+  } else if (target.id === "products-previous" || target.id === "products-next") {
+    const grid = $("#product-grid");
+    grid.scrollBy({
+      left: (target.id === "products-next" ? 1 : -1) * grid.clientWidth,
+      behavior: "smooth"
+    });
   } else if (target.matches("[data-close]")) {
     $(`#${target.dataset.close}`)?.close();
   } else if (target.id === "checkout-login") {
@@ -606,6 +655,31 @@ document.addEventListener("submit", async (event) => {
     } catch (error) {
       message.textContent = error.message;
     }
+  } else if (event.target.id === "hero-image-form") {
+    event.preventDefault();
+    const form = event.target;
+    const message = $("#hero-image-message");
+    const submit = $("#save-hero-image");
+    message.textContent = "";
+    message.classList.remove("is-success");
+    submit.disabled = true;
+    try {
+      const settings = await api("/api/admin/settings/hero-image", {
+        method: "PUT",
+        body: JSON.stringify({ heroImage: form.elements.heroImage.value.trim() })
+      });
+      state.heroImage = settings.heroImage;
+      delete $("#hero-image").dataset.fallback;
+      $("#hero-image").src = resolveImageUrl(settings.heroImage);
+      updateHeroImagePreview();
+      message.textContent = "Нүүрний зураг амжилттай хадгалагдлаа.";
+      message.classList.add("is-success");
+      showToast("Нүүрний зураг шинэчлэгдлээ.");
+    } catch (error) {
+      message.textContent = error.message;
+    } finally {
+      submit.disabled = false;
+    }
   } else if (event.target.getAttribute("id") === "product-form") {
     event.preventDefault();
     const form = event.target;
@@ -659,6 +733,11 @@ document.addEventListener("input", (event) => {
     updateProductImagePreview();
   } else if (event.target.name === "imageUrl" && event.target.closest(".bulk-product-row")) {
     updateBulkProductPreview(event.target.closest(".bulk-product-row"));
+  } else if (event.target.id === "hero-image-url") {
+    const message = $("#hero-image-message");
+    message.textContent = "";
+    message.classList.remove("is-success");
+    updateHeroImagePreview();
   }
 });
 
@@ -670,7 +749,21 @@ $("#clear-search").addEventListener("click", () => {
   $("#search-input").focus();
 });
 
+$("#product-grid").addEventListener("scroll", updateProductCarouselControls, { passive: true });
+window.addEventListener("resize", updateProductCarouselControls);
+
 document.addEventListener("error", (event) => {
+  if (event.target instanceof HTMLImageElement && event.target.id === "hero-image-preview") {
+    $("#hero-image-message").textContent = "Зургийг ачаалж чадсангүй. Зургийн шууд холбоос эсэхийг шалгана уу.";
+    return;
+  }
+  if (event.target instanceof HTMLImageElement && event.target.id === "hero-image") {
+    if (!event.target.dataset.fallback) {
+      event.target.dataset.fallback = "true";
+      event.target.src = imageFallback;
+    }
+    return;
+  }
   if (event.target instanceof HTMLImageElement && event.target.id === "product-image-preview") {
     event.target.hidden = true;
     $("#product-image-preview-message").textContent = "Зургийг ачаалж чадсангүй. Шууд зурагны URL мөн эсэхийг шалгана уу.";

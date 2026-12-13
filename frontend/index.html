@@ -36,7 +36,7 @@
 
     <main id="main-content">
       <section class="hero" id="collection">
-        <img class="hero-image" src="https://images.unsplash.com/photo-1529139574466-a303027c1d8b?auto=format&fit=crop&w=2200&q=88" alt="Хотын гудамжинд өвөрмөц хувцасласан модель">
+        <img class="hero-image" id="hero-image" src="https://images.unsplash.com/photo-1529139574466-a303027c1d8b?auto=format&fit=crop&w=2200&q=88" alt="Хотын гудамжинд өвөрмөц хувцасласан модель">
         <div class="hero-overlay"></div>
         <div class="hero-copy">
           <p class="eyebrow hero-eyebrow"><span></span> TRENDY · ШИНЭ ЦУГЛУУЛГА</p>
@@ -87,7 +87,14 @@
               <button id="clear-search" type="button" aria-label="Хайлтыг арилгах" hidden>×</button>
             </label>
           </div>
-          <div class="product-grid" id="product-grid" aria-live="polite"></div>
+          <div class="product-carousel">
+            <div class="carousel-controls" aria-label="Барааны жагсаалтыг гүйлгэх">
+              <button class="carousel-arrow" id="products-previous" type="button" aria-label="Өмнөх бараанууд" disabled>←</button>
+              <span class="carousel-page" id="products-page-indicator" aria-live="polite">1 / 1</span>
+              <button class="carousel-arrow" id="products-next" type="button" aria-label="Дараагийн бараанууд">→</button>
+            </div>
+            <div class="product-grid" id="product-grid" aria-live="polite"></div>
+          </div>
           <p class="empty-products" id="empty-products" hidden>Энэ хайлтад тохирох загвар олдсонгүй. Өөр үгээр хайж үзээрэй.</p>
         </div>
       </section>
@@ -108,6 +115,16 @@
       <div class="section-shell">
         <div class="section-heading"><div><p class="eyebrow">ЗӨВХӨН АДМИНД</p><h2>Дэлгүүрийн удирдлага</h2></div><div class="admin-product-actions"><button class="button button-outline" id="add-bulk-products-button">+ Олон бараа нэмэх</button><button class="button button-dark" id="add-product-button">+ Нэг бараа нэмэх</button></div></div>
         <div class="admin-stats" id="admin-stats"></div>
+        <h3 class="admin-subheading">Нүүрний зураг</h3>
+        <form class="hero-image-settings" id="hero-image-form">
+          <label>Нүүрэнд харагдах зургийн хаяг
+            <input id="hero-image-url" name="heroImage" type="text" inputmode="url" autocomplete="off" spellcheck="false" required aria-describedby="hero-image-help">
+          </label>
+          <small class="form-help" id="hero-image-help">Локал зурганд /images/zurag.jpg, интернэт зурганд шууд https:// холбоос оруулна уу.</small>
+          <div class="hero-image-preview"><img id="hero-image-preview" alt="Нүүрний зургийн урьдчилсан харагдац"></div>
+          <p class="form-message" id="hero-image-message" role="status" aria-live="polite"></p>
+          <button class="button button-dark" id="save-hero-image">Нүүрний зургийг хадгалах</button>
+        </form>
         <h3 class="admin-subheading">Захиалгууд</h3>
         <div class="orders-table-wrap"><table class="orders-table"><thead><tr><th>Захиалга</th><th>Харилцагч</th><th>Бараа</th><th>Дүн</th><th>Төлөв</th></tr></thead><tbody id="admin-orders"></tbody></table></div>
         <h3 class="admin-subheading">Барааны жагсаалт</h3>
@@ -179,8 +196,8 @@
         <label>Ангилал<select name="category" required></select></label>
         <label>Тайлбар<textarea name="description" rows="3" maxlength="2000"></textarea></label>
         <div class="form-row"><label>Үнэ (₮)<input name="price" type="number" min="1000" step="1000" required></label><label>Үлдэгдэл<input name="stock" type="number" min="0" step="1" required></label></div>
-        <label>Зургийн шууд URL<input name="imageUrl" type="url" placeholder="https://.../zurag.jpg" aria-describedby="product-image-help"></label>
-        <small class="form-help" id="product-image-help">Интернэтэд нийтэд нээлттэй зургийн шууд холбоос оруулна уу (.jpg, .png, .webp). Зураг нээдэг хуудасны URL биш.</small>
+        <label>Зургийн хаяг<input name="imageUrl" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="/images/zurag.jpg эсвэл https://..." aria-describedby="product-image-help"></label>
+        <small class="form-help" id="product-image-help">Локал зурганд /images/zurag.jpg, интернэт зурганд шууд https:// холбоос оруулна уу.</small>
         <div class="product-image-preview" id="product-image-preview-wrap" hidden>
           <img id="product-image-preview" alt="Барааны зургийн урьдчилсан харагдац" hidden>
           <small id="product-image-preview-message" role="status"></small>
@@ -221,7 +238,7 @@
           <label>Үнэ (₮)<input name="price" type="number" min="1000" step="1000" required></label>
           <label>Үлдэгдэл<input name="stock" type="number" min="0" step="1" value="1" required></label>
         </div>
-        <label>Зургийн шууд URL<input name="imageUrl" type="url" placeholder="https://.../zurag.jpg"></label>
+        <label>Зургийн хаяг<input name="imageUrl" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="/images/zurag.jpg эсвэл https://..."></label>
         <label>Тайлбар (заавал биш)<input name="description" maxlength="2000"></label>
         <div class="bulk-product-preview" hidden><img alt="Барааны зургийн харагдац" hidden><small role="status"></small></div>
       </fieldset>

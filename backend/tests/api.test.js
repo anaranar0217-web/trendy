@@ -10,7 +10,7 @@ const temporaryDirectory = path.join(os.tmpdir(), `trendy-test-${process.pid}`);
 process.env.TRENDY_DATA_FILE = path.join(temporaryDirectory, "store.json");
 process.env.DB_HOST = "";
 
-const { Store } = require("../db");
+const { Store, DEFAULT_HERO_IMAGE } = require("../db");
 const { createApp } = require("../server");
 
 let store;
@@ -56,6 +56,33 @@ test("catalog is public and supports category and search filters", async () => {
   assert.equal(body[0].id, firstProduct.id);
 });
 
+test("hero image settings are public to read and restricted to admin updates", async () => {
+  const initial = await request("/api/settings");
+  assert.equal(initial.response.status, 200);
+  assert.equal(initial.body.heroImage, DEFAULT_HERO_IMAGE);
+
+  const unauthorized = await request("/api/admin/settings/hero-image", {
+    method: "PUT",
+    body: JSON.stringify({ heroImage: "/images/hero-test.jpg" })
+  });
+  assert.equal(unauthorized.response.status, 401);
+
+  const invalid = await request("/api/admin/settings/hero-image", {
+    method: "PUT",
+    body: JSON.stringify({ heroImage: "/images/../private.jpg" })
+  }, adminToken);
+  assert.equal(invalid.response.status, 400);
+
+  const updated = await request("/api/admin/settings/hero-image", {
+    method: "PUT",
+    body: JSON.stringify({ heroImage: "/images/hero-test.jpg" })
+  }, adminToken);
+  assert.equal(updated.response.status, 200);
+  assert.equal(updated.body.heroImage, "/images/hero-test.jpg");
+  assert.equal((await request("/api/settings")).body.heroImage, "/images/hero-test.jpg");
+  assert.equal(await store.getSetting("hero_image"), "/images/hero-test.jpg");
+});
+
 test("Live Server can make API requests from its local development origin", async () => {
   const allowed = await fetch(`${baseUrl}/api/auth/login`, {
     method: "OPTIONS",
@@ -83,6 +110,7 @@ test("new black products use individual images and refresh only untouched starte
   const asset = await fetch(`${baseUrl}/images/trendy-black-jacket.jpg`);
   assert.equal(asset.status, 200);
   assert.match(asset.headers.get("content-type"), /image\/jpeg/);
+  assert.equal(asset.headers.get("cross-origin-resource-policy"), "cross-origin");
 
   const legacy = await store.createProduct({
     name: "Black Raw Denim Jacket",
@@ -110,6 +138,12 @@ test("customer can register, log in, and cannot use admin routes", async () => {
   assert.equal(registered.response.status, 201);
   assert.equal(registered.body.user.role, "customer");
   customerToken = registered.body.token;
+
+  const customerSettingsUpdate = await request("/api/admin/settings/hero-image", {
+    method: "PUT",
+    body: JSON.stringify({ heroImage: "/images/customer-hero.jpg" })
+  }, customerToken);
+  assert.equal(customerSettingsUpdate.response.status, 403);
 
   const duplicate = await request("/api/auth/register", {
     method: "POST",
@@ -189,11 +223,21 @@ test("admin can manage products and customers can order within stock", async () 
     method: "POST",
     body: JSON.stringify({
       name: "Test Tote", category: "Цүнх", description: "Test product",
-      price: 25000, imageUrl: "", badge: "", stock: 3, featured: true
+      price: 25000, imageUrl: "/images/test-product.jpg", badge: "", stock: 3, featured: true
     })
   }, adminToken);
   assert.equal(created.response.status, 201);
   assert.equal(created.body.name, "Test Tote");
+  assert.equal(created.body.imageUrl, "/images/test-product.jpg");
+
+  const invalidImage = await request("/api/admin/products", {
+    method: "POST",
+    body: JSON.stringify({
+      name: "Invalid Image", category: "Цүнх", description: "",
+      price: 25000, imageUrl: "/images/../secret.jpg", badge: "", stock: 1, featured: false
+    })
+  }, adminToken);
+  assert.equal(invalidImage.response.status, 400);
 
   const order = await request("/api/orders", {
     method: "POST",

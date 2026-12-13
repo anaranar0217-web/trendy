@@ -3,6 +3,7 @@ const path = require("node:path");
 const { randomUUID } = require("node:crypto");
 
 const DATA_FILE = process.env.TRENDY_DATA_FILE || path.join(__dirname, "data", "store.json");
+const DEFAULT_HERO_IMAGE = "https://images.unsplash.com/photo-1529139574466-a303027c1d8b?auto=format&fit=crop&w=2200&q=88";
 
 const starterProductDetails = [
   {
@@ -204,6 +205,11 @@ class Store {
         INDEX idx_password_resets_user_id (user_id),
         CONSTRAINT fk_password_resets_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
       )`);
+      await this.pool.query(`CREATE TABLE IF NOT EXISTS site_settings (
+        setting_key VARCHAR(64) PRIMARY KEY,
+        setting_value TEXT NOT NULL,
+        updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+      )`);
       await this.migratePasswordResetExpiry();
       this.mysqlSchema = "standard";
       await this.refreshLegacyStarterProducts();
@@ -254,6 +260,11 @@ class Store {
       created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
       INDEX idx_password_resets_user_id (user_id),
       CONSTRAINT fk_password_resets_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+    await this.pool.query(`CREATE TABLE IF NOT EXISTS site_settings (
+      setting_key VARCHAR(64) PRIMARY KEY,
+      setting_value TEXT NOT NULL,
+      updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
     await this.migratePasswordResetExpiry();
     const [rows] = await this.pool.query("SELECT COUNT(*) AS count FROM products");
@@ -334,6 +345,34 @@ class Store {
   async snapshot() {
     await this.queue;
     return this.readState();
+  }
+
+  async getSetting(key) {
+    if (this.mysql) {
+      const [rows] = await this.pool.execute(
+        "SELECT setting_value AS value FROM site_settings WHERE setting_key=?",
+        [key]
+      );
+      return rows[0]?.value ?? null;
+    }
+    const state = await this.snapshot();
+    return state.settings?.[key] ?? null;
+  }
+
+  async setSetting(key, value) {
+    if (this.mysql) {
+      await this.pool.execute(
+        `INSERT INTO site_settings (setting_key,setting_value) VALUES (?,?)
+         ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)`,
+        [key, value]
+      );
+      return value;
+    }
+    return this.mutate((state) => {
+      state.settings ||= {};
+      state.settings[key] = value;
+      return value;
+    });
   }
 
   mutate(change) {
@@ -923,4 +962,4 @@ class Store {
   }
 }
 
-module.exports = { Store };
+module.exports = { Store, DEFAULT_HERO_IMAGE };
