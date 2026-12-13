@@ -15,6 +15,9 @@ const state = {
   products: [],
   categories: [],
   heroImage: "",
+  adminProductCategory: "",
+  adminProductSearch: "",
+  adminProducts: [],
   category: "Бүгд",
   search: "",
   sort: "featured",
@@ -319,6 +322,7 @@ async function loadAdmin() {
   const [stats, orders, products, settings] = await Promise.all([
     api("/api/admin/stats"), api("/api/orders"), api("/api/products"), api("/api/settings")
   ]);
+  state.adminProducts = products;
   state.heroImage = settings.heroImage;
   $("#hero-image-url").value = settings.heroImage;
   $("#hero-image-preview").src = resolveImageUrl(settings.heroImage);
@@ -334,9 +338,49 @@ async function loadAdmin() {
     <td>${order.items.map((item) => `${escapeHtml(item.name)} × ${Number(item.quantity)}`).join("<br>")}</td>
     <td>${money(order.total)}</td><td><select aria-label="Захиалгын төлөв" data-order-status="${escapeHtml(order.id)}">
       ${["Шинэ", "Бэлтгэж байна", "Хүргэлтэд гарсан", "Хүргэгдсэн", "Цуцалсан"].map((status) => `<option ${status === order.status ? "selected" : ""}>${status}</option>`).join("")}</select></td></tr>`).join("") : `<tr><td colspan="5">Одоогоор захиалга алга.</td></tr>`;
-  $("#admin-products").innerHTML = products.map((product) => `
-    <tr><td>${escapeHtml(product.name)}</td><td>${escapeHtml(product.category)}</td><td>${money(product.price)}</td><td>${Number(product.stock)}</td>
-    <td><button data-edit-product="${escapeHtml(product.id)}">Засах</button> <button data-delete-product="${escapeHtml(product.id)}">Устгах</button></td></tr>`).join("");
+  renderAdminProducts(products);
+}
+
+function renderAdminProducts(products) {
+  const categorySelect = $("#admin-product-category");
+  const categories = [...new Set(products.map((product) => product.category).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b, "mn"));
+  categorySelect.innerHTML = `<option value="">Бүх ангилал</option>${categories.map((category) =>
+    `<option value="${escapeHtml(category)}">${escapeHtml(category)}</option>`
+  ).join("")}`;
+  if (state.adminProductCategory && categories.includes(state.adminProductCategory)) {
+    categorySelect.value = state.adminProductCategory;
+  } else {
+    state.adminProductCategory = "";
+    categorySelect.value = "";
+  }
+
+  const query = state.adminProductSearch.toLocaleLowerCase("mn");
+  const filtered = products.filter((product) =>
+    (!state.adminProductCategory || product.category === state.adminProductCategory) &&
+    (!query || `${product.name} ${product.category}`.toLocaleLowerCase("mn").includes(query))
+  );
+  $("#admin-products-count").textContent = `${filtered.length} бараа${filtered.length !== products.length ? ` / нийт ${products.length}` : ""}`;
+  const grouped = new Map();
+  for (const product of filtered) {
+    const category = product.category || "Ангилалгүй";
+    if (!grouped.has(category)) grouped.set(category, []);
+    grouped.get(category).push(product);
+  }
+
+  const sortedGroups = [...grouped.entries()].sort(([a], [b]) => a.localeCompare(b, "mn"));
+  $("#admin-products").innerHTML = sortedGroups.length ? sortedGroups.map(([category, items]) => `
+    <tr class="admin-product-group"><th colspan="4"><span>${escapeHtml(category)}</span><small>${items.length} бараа</small></th></tr>
+    ${items.sort((a, b) => a.name.localeCompare(b.name, "mn")).map((product) => `
+      <tr class="admin-product-row">
+        <td><div class="admin-product-identity">
+          <img src="${escapeHtml(resolveImageUrl(product.imageUrl))}" alt="" loading="lazy">
+          <div><strong>${escapeHtml(product.name)}</strong>${product.badge ? `<small class="admin-product-badge">${escapeHtml(product.badge)}</small>` : ""}</div>
+        </div></td>
+        <td class="admin-product-price">${money(product.price)}</td>
+        <td><span class="admin-stock${Number(product.stock) < 1 ? " out-of-stock" : Number(product.stock) < 5 ? " low-stock" : ""}">${Number(product.stock)} ш</span></td>
+        <td><div class="admin-row-actions"><button class="admin-edit-button" data-edit-product="${escapeHtml(product.id)}">Засах</button><button class="admin-delete-button" data-delete-product="${escapeHtml(product.id)}">Устгах</button></div></td>
+      </tr>`).join("")}`).join("") : `<tr><td colspan="4" class="admin-products-empty">Хайлтад тохирох бараа олдсонгүй.</td></tr>`;
 }
 
 function openProductForm(product = null) {
@@ -721,6 +765,9 @@ document.addEventListener("change", async (event) => {
   } else if (event.target.id === "sort-select") {
     state.sort = event.target.value;
     renderProducts();
+  } else if (event.target.id === "admin-product-category") {
+    state.adminProductCategory = event.target.value;
+    renderAdminProducts(state.adminProducts);
   }
 });
 
@@ -729,6 +776,9 @@ document.addEventListener("input", (event) => {
     state.search = event.target.value.trim();
     $("#clear-search").hidden = !event.target.value;
     renderProducts();
+  } else if (event.target.id === "admin-product-search") {
+    state.adminProductSearch = event.target.value.trim();
+    renderAdminProducts(state.adminProducts);
   } else if (event.target.name === "imageUrl" && event.target.form?.getAttribute("id") === "product-form") {
     updateProductImagePreview();
   } else if (event.target.name === "imageUrl" && event.target.closest(".bulk-product-row")) {

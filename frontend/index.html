@@ -6,7 +6,6 @@
     <meta name="theme-color" content="#111214">
     <meta name="description" content="Trendy — өдөр тутмын амьдралд зориулсан шинэ загварын хувцасны дэлгүүр.">
     <title>Trendy — Шинэ загварын дэлгүүр</title>
-    <link rel="preconnect" href="https://images.unsplash.com">
     <link rel="stylesheet" href="css/store.css">
     <script src="js/store.js" defer></script>
   </head>
@@ -36,7 +35,7 @@
 
     <main id="main-content">
       <section class="hero" id="collection">
-        <img class="hero-image" id="hero-image" src="https://images.unsplash.com/photo-1529139574466-a303027c1d8b?auto=format&fit=crop&w=2200&q=88" alt="Хотын гудамжинд өвөрмөц хувцасласан модель">
+        <img class="hero-image" id="hero-image" src="images/trendy-hero-art.jpg" alt="Хар цагаан хувцастай хоёр дүрийн дүрслэл">
         <div class="hero-overlay"></div>
         <div class="hero-copy">
           <p class="eyebrow hero-eyebrow"><span></span> TRENDY · ШИНЭ ЦУГЛУУЛГА</p>
@@ -127,8 +126,16 @@
         </form>
         <h3 class="admin-subheading">Захиалгууд</h3>
         <div class="orders-table-wrap"><table class="orders-table"><thead><tr><th>Захиалга</th><th>Харилцагч</th><th>Бараа</th><th>Дүн</th><th>Төлөв</th></tr></thead><tbody id="admin-orders"></tbody></table></div>
-        <h3 class="admin-subheading">Барааны жагсаалт</h3>
-        <div class="orders-table-wrap"><table class="orders-table"><thead><tr><th>Бараа</th><th>Ангилал</th><th>Үнэ</th><th>Үлдэгдэл</th><th>Үйлдэл</th></tr></thead><tbody id="admin-products"></tbody></table></div>
+        <div class="admin-products-heading">
+          <div><h3 class="admin-subheading">Барааны жагсаалт</h3><p class="admin-products-count" id="admin-products-count"></p></div>
+          <div class="admin-product-filters">
+            <label class="sr-only" for="admin-product-search">Бараа хайх</label>
+            <input id="admin-product-search" type="search" placeholder="Нэрээр хайх..." autocomplete="off">
+            <label class="sr-only" for="admin-product-category">Ангиллаар шүүх</label>
+            <select id="admin-product-category"><option value="">Бүх ангилал</option></select>
+          </div>
+        </div>
+        <div class="orders-table-wrap admin-products-wrap"><table class="orders-table admin-products-table"><thead><tr><th>Бараа</th><th>Үнэ</th><th>Үлдэгдэл</th><th>Үйлдэл</th></tr></thead><tbody id="admin-products"></tbody></table></div>
       </div>
     </section>
 

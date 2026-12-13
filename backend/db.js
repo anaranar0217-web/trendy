@@ -3,7 +3,7 @@ const path = require("node:path");
 const { randomUUID } = require("node:crypto");
 
 const DATA_FILE = process.env.TRENDY_DATA_FILE || path.join(__dirname, "data", "store.json");
-const DEFAULT_HERO_IMAGE = "https://images.unsplash.com/photo-1529139574466-a303027c1d8b?auto=format&fit=crop&w=2200&q=88";
+const DEFAULT_HERO_IMAGE = "/images/trendy-hero-art.jpg";
 
 const starterProductDetails = [
   {
