@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="mn">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#111214">
+    <meta name="description" content="Trendy — өдөр тутмын амьдралд зориулсан шинэ загварын хувцасны дэлгүүр.">
+    <title>Trendy — Шинэ загварын дэлгүүр</title>
+    <link rel="preconnect" href="https://images.unsplash.com">
+    <link rel="stylesheet" href="css/store.css">
+    <script src="js/store.js" defer></script>
+  </head>
+  <body class="page">
+    <a class="skip-link" href="#main-content">Агуулга руу шилжих</a>
+    <div class="announcement">TRENDY · ШИНЭ ЗАГВАР · ӨДӨР БҮРТ ТАНЬ <span>✦</span></div>
+    <header class="site-header">
+      <a class="brand" href="#" aria-label="Trendy нүүр хуудас">TRENDY</a>
+      <nav class="main-nav" aria-label="Үндсэн цэс">
+        <a href="#collection">НҮҮР</a>
+        <a href="#shop">БАРААНУУД</a>
+        <a href="#story">БИДНИЙ ТУХАЙ</a>
+      </nav>
+      <div class="header-actions">
+        <button class="icon-button search-toggle" aria-label="Хайх" title="Хайх">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 4.5 4.5"></path></svg>
+        </button>
+        <button class="icon-button account-button" aria-label="Миний бүртгэл" title="Миний бүртгэл">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"></circle><path d="M5 20c.5-3.8 3-5.8 7-5.8s6.5 2 7 5.8"></path></svg>
+        </button>
+        <button class="icon-button cart-button" aria-label="Сагс" title="Сагс">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16l-1.3 12H5.3L4 8Z"></path><path d="M9 8V6a3 3 0 0 1 6 0v2"></path></svg>
+          <span class="cart-count" id="cart-count">0</span>
+        </button>
+      </div>
+    </header>
+
+    <main id="main-content">
+      <section class="hero" id="collection">
+        <img class="hero-image" src="https://images.unsplash.com/photo-1529139574466-a303027c1d8b?auto=format&fit=crop&w=2200&q=88" alt="Хотын гудамжинд өвөрмөц хувцасласан модель">
+        <div class="hero-overlay"></div>
+        <div class="hero-copy">
+          <p class="eyebrow hero-eyebrow"><span></span> TRENDY · ШИНЭ ЦУГЛУУЛГА</p>
+          <h1>Хар.<br>Цэгцтэй.</h1>
+          <p class="hero-description">Өдөр тутмын минимал загвар,<br class="desktop-break"> хар өнгийн шинэ сонголтууд.</p>
+          <a class="button button-dark" href="#shop">БАРАА ҮЗЭХ <span>↗</span></a>
+        </div>
+        <div class="hero-note"><span class="note-line"></span> ТАНЫ ӨДӨР ТУТМЫН СТИЛЬ</div>
+        <div class="hero-pagination"><span>01</span> <i></i> 08</div>
+      </section>
+
+      <section class="benefits" aria-label="Дэлгүүрийн үйлчилгээ">
+        <div class="benefit"><span class="benefit-icon">✳</span><div><strong>ШИНЭ ЗАГВАРЫН СОНГОЛТ</strong><small>Өдөр бүрийн хослолд</small></div></div>
+        <div class="benefit"><span class="benefit-icon">↗</span><div><strong>НАЙДВАРТАЙ ХҮРГЭЛТ</strong><small>Таны захиалгыг хүргэнэ</small></div></div>
+        <div class="benefit"><span class="benefit-icon">♡</span><div><strong>ХАР ӨНГӨНИЙ ЦУГЛУУЛГА</strong><small>Минимал, зохицоход амар</small></div></div>
+      </section>
+
+      <section class="categories section-shell">
+        <div class="section-heading">
+          <div><p class="eyebrow">ӨӨРТӨӨ ТААРАХЫГ ОЛ</p><h2>Хар өнгө. Өөрийн стиль.</h2></div>
+          <a href="#shop" class="text-link">БҮХ БАРАА <span>↗</span></a>
+        </div>
+        <div class="category-grid">
+          <button class="category-card category-outer" data-category="Гадуур хувцас"><span>ӨДӨР ТУТМЫН СОНГОЛТ</span><strong>Хүрэм</strong><i>↗</i></button>
+          <button class="category-card category-knits" data-category="Өмд"><span>MINIMAL FIT</span><strong>Өмд</strong><i>↗</i></button>
+          <button class="category-card category-bags" data-category="Аксессуар"><span>СТИЛИЙГ ГҮЙЦЭЭНЭ</span><strong>Аксессуар</strong><i>↗</i></button>
+          <button class="category-card category-shoes" data-category="Гутал"><span>ЦЭВЭР ХЭЛБЭР</span><strong>Гутал</strong><i>↗</i></button>
+        </div>
+      </section>
+
+      <section class="shop-section" id="shop">
+        <div class="section-shell">
+          <div class="section-heading shop-heading">
+            <div><p class="eyebrow">TRENDY СОНГОЛТ</p><h2>Шинэ бараанууд.</h2></div>
+            <label class="sort-control">Эрэмбэлэх
+              <select id="sort-select" aria-label="Барааг эрэмбэлэх">
+                <option value="featured">Онцлох</option>
+                <option value="price-asc">Үнэ: багаас их</option>
+                <option value="price-desc">Үнэ: ихээс бага</option>
+              </select>
+            </label>
+          </div>
+          <div class="shop-controls">
+            <div class="category-filters" id="category-filters" aria-label="Ангиллаар шүүх"></div>
+            <label class="search-field" id="search-field">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 4.5 4.5"></path></svg>
+              <input id="search-input" type="search" placeholder="Загвар хайх..." aria-label="Бараа хайх">
+              <button id="clear-search" type="button" aria-label="Хайлтыг арилгах" hidden>×</button>
+            </label>
+          </div>
+          <div class="product-grid" id="product-grid" aria-live="polite"></div>
+          <p class="empty-products" id="empty-products" hidden>Энэ хайлтад тохирох загвар олдсонгүй. Өөр үгээр хайж үзээрэй.</p>
+        </div>
+      </section>
+
+      <section class="editorial section-shell" id="story">
+        <div class="editorial-image"><img src="images/trendy-monochrome-outfit.jpg" alt="Хар деним хүрэм, хар өмд болон аксессуарын хослол"></div>
+        <div class="editorial-copy"><p class="eyebrow">ӨДӨР БҮР TRENDY</p><h2>Энгийн. Цэгцтэй.<br>Өөрийнхөөрөө.</h2><p>Шинэ загварын хувцас, аксессуарыг хооронд нь зохицуулж өдөр тутамдаа өөрийн стиль болгоорой.</p><a class="text-link" href="#shop">БАРААНУУД ҮЗЭХ <span>↗</span></a></div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <a class="brand footer-brand" href="#">TRENDY</a>
+      <p>Өдөр бүрт тань Trendy.</p>
+      <span>© 2026 Trendy. Бүх эрх хуулиар хамгаалагдсан.</span>
+    </footer>
+
+    <section class="admin-section" id="admin-section" hidden>
+      <div class="section-shell">
+        <div class="section-heading"><div><p class="eyebrow">ЗӨВХӨН АДМИНД</p><h2>Дэлгүүрийн удирдлага</h2></div><div class="admin-product-actions"><button class="button button-outline" id="add-bulk-products-button">+ Олон бараа нэмэх</button><button class="button button-dark" id="add-product-button">+ Нэг бараа нэмэх</button></div></div>
+        <div class="admin-stats" id="admin-stats"></div>
+        <h3 class="admin-subheading">Захиалгууд</h3>
+        <div class="orders-table-wrap"><table class="orders-table"><thead><tr><th>Захиалга</th><th>Харилцагч</th><th>Бараа</th><th>Дүн</th><th>Төлөв</th></tr></thead><tbody id="admin-orders"></tbody></table></div>
+        <h3 class="admin-subheading">Барааны жагсаалт</h3>
+        <div class="orders-table-wrap"><table class="orders-table"><thead><tr><th>Бараа</th><th>Ангилал</th><th>Үнэ</th><th>Үлдэгдэл</th><th>Үйлдэл</th></tr></thead><tbody id="admin-products"></tbody></table></div>
+      </div>
+    </section>
+
+    <dialog class="modal auth-modal" id="auth-modal">
+      <button class="modal-close" data-close="auth-modal" aria-label="Хаах">×</button>
+      <p class="eyebrow">TRENDY-Д ТАВТАЙ МОРИЛ</p><h2 id="auth-title">Тавтай морил.</h2>
+      <p class="modal-intro" id="auth-intro">Бүртгэлдээ нэвтэрч захиалгуудаа хараарай.</p>
+      <div class="auth-tabs"><button class="auth-tab active" data-auth-mode="login">Нэвтрэх</button><button class="auth-tab" data-auth-mode="register">Бүртгүүлэх</button></div>
+      <form id="auth-form">
+        <label id="name-field" hidden>Таны нэр<input name="name" autocomplete="name" minlength="2" maxlength="100"></label>
+        <label>Имэйл хаяг<input name="email" type="email" required autocomplete="email" placeholder="name@gmail.com"></label>
+        <label>Нууц үг<input name="password" type="password" required minlength="8" maxlength="72" autocomplete="current-password" placeholder="8-аас дээш тэмдэгт"></label>
+        <button class="forgot-password-link" id="forgot-password-button" type="button">Нууц үгээ мартсан уу?</button>
+        <p class="form-message" id="auth-message" role="alert"></p>
+        <button class="button button-dark button-full" id="auth-submit">Нэвтрэх</button>
+      </form>
+    </dialog>
+
+    <dialog class="modal auth-modal" id="forgot-password-modal">
+      <button class="modal-close" data-close="forgot-password-modal" aria-label="Хаах">×</button>
+      <p class="eyebrow">НУУЦ ҮГ СЭРГЭЭХ</p><h2>Имэйлээ шалгаарай.</h2>
+      <p class="modal-intro">Бүртгүүлсэн Gmail хаягаа оруулбал нууц үг сэргээх холбоос илгээнэ.</p>
+      <form id="forgot-password-form">
+        <label>Имэйл хаяг<input name="email" type="email" required autocomplete="email" placeholder="name@gmail.com"></label>
+        <p class="form-message" id="forgot-password-message" role="status"></p>
+        <div class="reset-link-container" id="reset-link-container" hidden>
+          <a class="button button-outline button-full" id="reset-link" href="#">Нууц үг сэргээх</a>
+          <small>Локал туршилтын холбоос. Gmail тохируулсны дараа холбоос имэйлээр ирнэ.</small>
+        </div>
+        <button class="button button-dark button-full" id="forgot-password-submit">Холбоос илгээх</button>
+        <button class="button button-outline button-full" id="back-to-login" type="button">Нэвтрэх хэсэг рүү буцах</button>
+      </form>
+    </dialog>
+
+    <dialog class="modal auth-modal" id="reset-password-modal">
+      <button class="modal-close" data-close="reset-password-modal" aria-label="Хаах">×</button>
+      <p class="eyebrow">ШИНЭ НУУЦ ҮГ</p><h2>Нууц үгээ шинэчил.</h2>
+      <p class="modal-intro">Шинэ нууц үг хамгийн багадаа 8 тэмдэгт байна.</p>
+      <form id="reset-password-form">
+        <label>Шинэ нууц үг<input name="password" type="password" required minlength="8" maxlength="72" autocomplete="new-password"></label>
+        <label>Нууц үгээ давтах<input name="confirmPassword" type="password" required minlength="8" maxlength="72" autocomplete="new-password"></label>
+        <p class="form-message" id="reset-password-message" role="alert"></p>
+        <button class="button button-dark button-full" id="reset-password-submit">Нууц үг хадгалах</button>
+      </form>
+    </dialog>
+
+    <dialog class="modal cart-modal" id="cart-modal">
+      <div class="modal-title-row"><div><p class="eyebrow">ЧИНИЙ СОНГОЛТ</p><h2>Сагс <span id="cart-title-count"></span></h2></div><button class="modal-close" data-close="cart-modal" aria-label="Хаах">×</button></div>
+      <div id="cart-content"></div>
+    </dialog>
+
+    <dialog class="modal account-modal" id="account-modal">
+      <button class="modal-close" data-close="account-modal" aria-label="Хаах">×</button>
+      <p class="eyebrow">МИНИЙ БҮРТГЭЛ</p><h2 id="account-name"></h2><p id="account-email" class="modal-intro"></p>
+      <div id="account-orders"></div>
+      <div class="account-actions"><button class="button button-outline" id="logout-button">Гарах</button><button class="button button-dark" id="admin-link" hidden>Админ хэсэг</button></div>
+    </dialog>
+
+    <dialog class="modal product-modal" id="product-modal">
+      <button class="modal-close" data-close="product-modal" aria-label="Хаах">×</button>
+      <p class="eyebrow" id="product-modal-eyebrow">БАРААНЫ МЭДЭЭЛЭЛ</p><h2 id="product-modal-title">Шинэ бараа</h2>
+      <form id="product-form">
+        <input name="id" type="hidden">
+        <label>Барааны нэр<input name="name" required minlength="2" maxlength="140"></label>
+        <label>Ангилал<input name="category" required list="category-options" maxlength="60" placeholder="Жишээ: Цамц"></label>
+        <datalist id="category-options"><option>Гадуур хувцас</option><option>Цамц</option><option>Өмд</option><option>Цүнх</option><option>Гутал</option></datalist>
+        <label>Тайлбар<textarea name="description" rows="3" maxlength="2000"></textarea></label>
+        <div class="form-row"><label>Үнэ (₮)<input name="price" type="number" min="1000" step="1000" required></label><label>Үлдэгдэл<input name="stock" type="number" min="0" step="1" required></label></div>
+        <label>Зургийн шууд URL<input name="imageUrl" type="url" placeholder="https://.../zurag.jpg" aria-describedby="product-image-help"></label>
+        <small class="form-help" id="product-image-help">Интернэтэд нийтэд нээлттэй зургийн шууд холбоос оруулна уу (.jpg, .png, .webp). Зураг нээдэг хуудасны URL биш.</small>
+        <div class="product-image-preview" id="product-image-preview-wrap" hidden>
+          <img id="product-image-preview" alt="Барааны зургийн урьдчилсан харагдац" hidden>
+          <small id="product-image-preview-message" role="status"></small>
+        </div>
+        <label>Шошго<input name="badge" maxlength="40" placeholder="ШИНЭ, ЭРЭЛТТЭЙ..."></label>
+        <label class="checkbox-label"><input name="featured" type="checkbox"> Онцлох бараа болгох</label>
+        <p class="form-message" id="product-message" role="alert"></p>
+        <button class="button button-dark button-full">Хадгалах</button>
+      </form>
+    </dialog>
+
+    <dialog class="modal product-modal bulk-product-modal" id="bulk-product-modal">
+      <button class="modal-close" data-close="bulk-product-modal" aria-label="Хаах">×</button>
+      <p class="eyebrow">АДМИН · БАРАА НЭМЭХ</p><h2>Олноор нэмэх.</h2>
+      <p class="modal-intro">Бараа бүрийн нэр, ангилал, үнэ, үлдэгдлийг оруулна. Зургийн URL болон тайлбар заавал биш. Хоосон мөрийг алгасана.</p>
+      <form id="bulk-product-form" novalidate>
+        <datalist id="bulk-category-options"><option>Гадуур хувцас</option><option>Цамц</option><option>Өмд</option><option>Цүнх</option><option>Гутал</option><option>Аксесуар</option></datalist>
+        <div id="bulk-product-rows" class="bulk-product-rows"></div>
+        <button class="button button-outline button-full" id="add-bulk-product-row" type="button">＋ Дараагийн барааны мөр</button>
+        <p class="form-message" id="bulk-product-message" role="status" aria-live="polite"></p>
+        <button class="button button-dark button-full" id="save-bulk-products">Бүх барааг хадгалах</button>
+      </form>
+    </dialog>
+
+    <template id="bulk-product-row-template">
+      <fieldset class="bulk-product-row">
+        <legend class="bulk-product-row-title"></legend>
+        <button class="bulk-product-remove" type="button" aria-label="Энэ мөрийг арилгах">Мөр арилгах ×</button>
+        <div class="form-row">
+          <label>Барааны нэр<input name="name" required minlength="2" maxlength="140"></label>
+          <label>Ангилал<input name="category" required list="bulk-category-options" maxlength="60" placeholder="Жишээ: Цамц"></label>
+        </div>
+        <div class="form-row">
+          <label>Үнэ (₮)<input name="price" type="number" min="1000" step="1000" required></label>
+          <label>Үлдэгдэл<input name="stock" type="number" min="0" step="1" value="1" required></label>
+        </div>
+        <label>Зургийн шууд URL<input name="imageUrl" type="url" placeholder="https://.../zurag.jpg"></label>
+        <label>Тайлбар (заавал биш)<input name="description" maxlength="2000"></label>
+        <div class="bulk-product-preview" hidden><img alt="Барааны зургийн харагдац" hidden><small role="status"></small></div>
+      </fieldset>
+    </template>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  </body>
+</html>

@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trendy - Миний сагс</title>
+    <link rel="stylesheet" href="css/style.css">
+    <style>
+        .cart-container { max-width: 800px; margin: 40px auto; padding: 20px; }
+        .cart-item { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #eee; padding: 15px 0; }
+        .qty-btn { padding: 4px 10px; cursor: pointer; background: #eee; border: none; border-radius: 4px; font-weight: bold; }
+        .remove-btn { padding: 6px 12px; cursor: pointer; background: #e74c3c; color: white; border: none; border-radius: 4px; }
+        .checkout-box { margin-top: 30px; text-align: right; background: #f9f9f9; padding: 20px; border-radius: 8px; }
+        .checkout-btn { padding: 12px 25px; background: #27ae60; color: white; border: none; border-radius: 6px; font-size: 16px; cursor: pointer; margin-top: 10px; }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="logo">Trendy</div>
+        <nav>
+            <a href="index.html">Нүүр</a>
+            <a href="products.html">Бараанууд</a>
+            <a href="cart.html">Сагс (<span id="cart-count">0</span>)</a>
+            <a href="login.html" id="auth-link">Нэвтрэх</a>
+        </nav>
+    </header>
+
+    <div class="cart-container">
+        <h2>Таны сагс</h2>
+        <div id="cart-items"></div>
+        
+        <div class="checkout-box" id="checkout-section" style="display: none;">
+            <h3>Нийт дүн: <span id="total-price">0</span> ₮</h3>
+            <button class="checkout-btn" onclick="placeOrder()">Захиалга баталгаажуулах</button>
+        </div>
+    </div>
+
+    <script>
+        // nevtrelt hiisen useriig gargah
+        const user = JSON.parse(localStorage.getItem('user'));
+        const authLink = document.getElementById('auth-link');
+        if (user && authLink) {
+            authLink.textContent = `${user.name} (Гарах)`;
+            authLink.href = '#';
+            authLink.onclick = () => {
+                localStorage.removeItem('token');
+                localStorage.removeItem('user');
+                window.location.reload();
+            };
+        }
+
+        // sagsnii medeelel gargah
+        function renderCart() {
+            const cart = JSON.parse(localStorage.getItem('cart')) || [];
+            const container = document.getElementById('cart-items');
+            const checkoutSection = document.getElementById('checkout-section');
+            const cartCountEl = document.getElementById('cart-count');
+
+            const totalQty = cart.reduce((sum, item) => sum + item.quantity, 0);
+            cartCountEl.textContent = totalQty;
+
+            if (cart.length === 0) {
+                container.innerHTML = '<p style="margin-top: 20px; color: #777;">Таны сагс одоогоор хоосон байна. <a href="index.html">Дэлгүүр рүү буцах</a></p>';
+                checkoutSection.style.display = 'none';
+                return;
+            }
+
+            checkoutSection.style.display = 'block';
+            let total = 0;
+
+            container.innerHTML = cart.map((item, index) => {
+                const itemTotal = item.price * item.quantity;
+                total += itemTotal;
+                return `
+                    <div class="cart-item">
+                        <div>
+                            <strong>${item.name}</strong><br>
+                            <span style="color: #666;">${item.price.toLocaleString()} ₮</span>
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 10px;">
+                            <button class="qty-btn" onclick="changeQty(${index}, -1)">-</button>
+                            <span>${item.quantity}</span>
+                            <button class="qty-btn" onclick="changeQty(${index}, 1)">+</button>
+                        </div>
+                        <div><strong>${itemTotal.toLocaleString()} ₮</strong></div>
+                        <button class="remove-btn" onclick="removeItem(${index})">Устгах</button>
+                    </div>
+                `;
+            }).join('');
+
+            document.getElementById('total-price').textContent = total.toLocaleString();
+        }
+
+        // baraanii too oorchloh
+        function changeQty(index, delta) {
+            let cart = JSON.parse(localStorage.getItem('cart')) || [];
+            cart[index].quantity += delta;
+            if (cart[index].quantity <= 0) {
+                cart.splice(index, 1);
+            }
+            localStorage.setItem('cart', JSON.stringify(cart));
+            renderCart();
+        }
+
+        // baraag sagsnaas ustgah
+        function removeItem(index) {
+            let cart = JSON.parse(localStorage.getItem('cart')) || [];
+            cart.splice(index, 1);
+            localStorage.setItem('cart', JSON.stringify(cart));
+            renderCart();
+        }
+
+        // zahialga batatgh 
+        async function placeOrder() {
+            const user = JSON.parse(localStorage.getItem('user'));
+            if (!user) {
+                alert('Захиалга хийхийн тулд эхлээд системд нэвтэрнэ үү!');
+                window.location.href = 'login.html';
+                return;
+            }
+
+            const cart = JSON.parse(localStorage.getItem('cart')) || [];
+            if (cart.length === 0) return;
+
+            const total_price = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+
+            try {
+                const res = await fetch('http://localhost:3000/api/orders', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        user_id: user.id,
+                        total_price: total_price,
+                        items: cart
+                    })
+                });
+
+                const data = await res.json();
+                if (res.ok) {
+                    alert('Таны захиалга амжилттай баталгаажлаа! Захиалгын дугаар: #' + data.orderId);
+                    localStorage.removeItem('cart'); // Сагсыг цэвэрлэх
+                    window.location.href = 'index.html';
+                } else {
+                    alert('Алдаа: ' + data.message);
+                }
+            } catch (err) {
+                alert('Сервертэй холбогдож чадсангүй!');
+                console.error(err);
+            }
+        }
+
+        renderCart();
+    </script>
+</body>
+</html>

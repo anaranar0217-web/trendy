@@ -1,0 +1,215 @@
+const { test, before, after } = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs/promises");
+const os = require("node:os");
+const path = require("node:path");
+const bcrypt = require("bcryptjs");
+const { createHash } = require("node:crypto");
+
+const temporaryDirectory = path.join(os.tmpdir(), `trendy-test-${process.pid}`);
+process.env.TRENDY_DATA_FILE = path.join(temporaryDirectory, "store.json");
+process.env.DB_HOST = "";
+
+const { Store } = require("../db");
+const { createApp } = require("../server");
+
+let store;
+let server;
+let baseUrl;
+let customerToken;
+let adminToken;
+let firstProduct;
+
+async function request(endpoint, options = {}, token) {
+  const headers = { ...(options.body ? { "Content-Type": "application/json" } : {}), ...options.headers };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const response = await fetch(`${baseUrl}${endpoint}`, { ...options, headers });
+  return { response, body: response.status === 204 ? null : await response.json() };
+}
+
+before(async () => {
+  await fs.mkdir(temporaryDirectory, { recursive: true });
+  store = new Store();
+  await store.init();
+  firstProduct = (await store.listProducts())[0];
+  const passwordHash = await bcrypt.hash("TestPassword123!", 4);
+  const admin = await store.createUser({ name: "Test Admin", email: "admin@test.mn", passwordHash, role: "admin" });
+  server = createApp(store).listen(0);
+  await new Promise((resolve) => server.once("listening", resolve));
+  baseUrl = `http://127.0.0.1:${server.address().port}`;
+  adminToken = (await (await request("/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ email: admin.email, password: "TestPassword123!" })
+  })).body).token;
+});
+
+after(async () => {
+  if (server) await new Promise((resolve) => server.close(resolve));
+  if (store) await store.close();
+  await fs.rm(temporaryDirectory, { recursive: true, force: true });
+});
+
+test("catalog is public and supports category and search filters", async () => {
+  const { response, body } = await request("/api/products?search=black%20denim%20jacket");
+  assert.equal(response.status, 200);
+  assert.equal(body.length, 1);
+  assert.equal(body[0].id, firstProduct.id);
+});
+
+test("new black products use individual images and refresh only untouched starter products", async () => {
+  const asset = await fetch(`${baseUrl}/images/trendy-black-jacket.jpg`);
+  assert.equal(asset.status, 200);
+  assert.match(asset.headers.get("content-type"), /image\/jpeg/);
+
+  const legacy = await store.createProduct({
+    name: "Black Raw Denim Jacket",
+    category: "Гадуур хувцас",
+    description: "Original starter item",
+    price: 123000,
+    imageUrl: "/images/archive-denim-jacket.jpg",
+    badge: "ШИНЭ",
+    stock: 3,
+    featured: false
+  });
+  await store.refreshLegacyStarterProducts();
+  const refreshed = await store.getProduct(legacy.id);
+  assert.equal(refreshed.name, "Black Denim Jacket");
+  assert.equal(refreshed.imageUrl, "/images/trendy-black-jacket.jpg");
+  assert.equal(refreshed.price, 123000);
+  assert.equal(refreshed.stock, 3);
+});
+
+test("customer can register, log in, and cannot use admin routes", async () => {
+  const registered = await request("/api/auth/register", {
+    method: "POST",
+    body: JSON.stringify({ name: "Test Customer", email: "customer@test.mn", password: "Customer123!" })
+  });
+  assert.equal(registered.response.status, 201);
+  assert.equal(registered.body.user.role, "customer");
+  customerToken = registered.body.token;
+
+  const duplicate = await request("/api/auth/register", {
+    method: "POST",
+    body: JSON.stringify({ name: "Test Customer", email: "customer@test.mn", password: "Customer123!" })
+  });
+  assert.equal(duplicate.response.status, 409);
+
+  const login = await request("/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ email: "customer@test.mn", password: "Customer123!" })
+  });
+  assert.equal(login.response.status, 200);
+  assert.equal(login.body.user.email, "customer@test.mn");
+
+  const forbidden = await request("/api/admin/stats", {}, customerToken);
+  assert.equal(forbidden.response.status, 403);
+});
+
+test("customer can securely request a one-time password reset", async () => {
+  const requested = await request("/api/auth/forgot-password", {
+    method: "POST",
+    body: JSON.stringify({ email: "customer@test.mn" })
+  });
+  assert.equal(requested.response.status, 200);
+  assert.match(requested.body.resetUrl, /^http:\/\/localhost:3000\/#reset=[a-f0-9]{64}$/);
+
+  const missing = await request("/api/auth/forgot-password", {
+    method: "POST",
+    body: JSON.stringify({ email: "unknown@test.mn" })
+  });
+  assert.equal(missing.body.message, requested.body.message);
+
+  const token = new URLSearchParams(new URL(requested.body.resetUrl).hash.slice(1)).get("reset");
+  const resets = (await store.snapshot()).passwordResets;
+  assert.equal(resets.at(-1).tokenHash, createHash("sha256").update(token).digest("hex"));
+  assert.notEqual(resets.at(-1).tokenHash, token);
+
+  const expiredToken = "a".repeat(64);
+  await store.createPasswordReset(
+    (await store.getUserByEmail("admin@test.mn")).id,
+    createHash("sha256").update(expiredToken).digest("hex"),
+    Date.now() - 1
+  );
+  const expired = await request("/api/auth/reset-password", {
+    method: "POST",
+    body: JSON.stringify({ token: expiredToken, password: "NewCustomer123!" })
+  });
+  assert.equal(expired.response.status, 400);
+
+  const reset = await request("/api/auth/reset-password", {
+    method: "POST",
+    body: JSON.stringify({ token, password: "NewCustomer123!" })
+  });
+  assert.equal(reset.response.status, 200);
+
+  const reused = await request("/api/auth/reset-password", {
+    method: "POST",
+    body: JSON.stringify({ token, password: "AnotherPassword123!" })
+  });
+  assert.equal(reused.response.status, 400);
+
+  const newPasswordLogin = await request("/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ email: "customer@test.mn", password: "NewCustomer123!" })
+  });
+  assert.equal(newPasswordLogin.response.status, 200);
+
+  const oldPasswordLogin = await request("/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ email: "customer@test.mn", password: "Customer123!" })
+  });
+  assert.equal(oldPasswordLogin.response.status, 401);
+});
+
+test("admin can manage products and customers can order within stock", async () => {
+  const created = await request("/api/admin/products", {
+    method: "POST",
+    body: JSON.stringify({
+      name: "Test Tote", category: "Цүнх", description: "Test product",
+      price: 25000, imageUrl: "", badge: "", stock: 3, featured: true
+    })
+  }, adminToken);
+  assert.equal(created.response.status, 201);
+  assert.equal(created.body.name, "Test Tote");
+
+  const order = await request("/api/orders", {
+    method: "POST",
+    body: JSON.stringify({
+      items: [{ productId: created.body.id, quantity: 2 }],
+      shipping: { name: "Test Customer", phone: "99112233", address: "Ulaanbaatar, district 1" }
+    })
+  }, customerToken);
+  assert.equal(order.response.status, 201);
+  assert.equal(order.body.total, 50000);
+  assert.equal((await store.getProduct(created.body.id)).stock, 1);
+
+  const outOfStock = await request("/api/orders", {
+    method: "POST",
+    body: JSON.stringify({
+      items: [{ productId: created.body.id, quantity: 2 }],
+      shipping: { name: "Test Customer", phone: "99112233", address: "Ulaanbaatar, district 1" }
+    })
+  }, customerToken);
+  assert.equal(outOfStock.response.status, 409);
+  assert.equal((await store.getProduct(created.body.id)).stock, 1);
+
+  const update = await request(`/api/admin/orders/${order.body.id}`, {
+    method: "PATCH", body: JSON.stringify({ status: "Бэлтгэж байна" })
+  }, adminToken);
+  assert.equal(update.response.status, 200);
+
+  const cancel = await request(`/api/admin/orders/${order.body.id}`, {
+    method: "PATCH", body: JSON.stringify({ status: "Цуцалсан" })
+  }, adminToken);
+  assert.equal(cancel.response.status, 200);
+  assert.equal((await store.getProduct(created.body.id)).stock, 3);
+
+  const restore = await request(`/api/admin/orders/${order.body.id}`, {
+    method: "PATCH", body: JSON.stringify({ status: "Шинэ" })
+  }, adminToken);
+  assert.equal(restore.response.status, 200);
+  assert.equal((await store.getProduct(created.body.id)).stock, 1);
+
+  const stats = await request("/api/admin/stats", {}, adminToken);
+  assert.equal(stats.body.orders, 1);
+});
