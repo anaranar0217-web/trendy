@@ -4,7 +4,7 @@ const fs = require("node:fs/promises");
 const os = require("node:os");
 const path = require("node:path");
 const bcrypt = require("bcryptjs");
-const { createHash } = require("node:crypto");
+const { createHash, randomUUID } = require("node:crypto");
 
 const temporaryDirectory = path.join(os.tmpdir(), `trendy-test-${process.pid}`);
 process.env.TRENDY_DATA_FILE = path.join(temporaryDirectory, "store.json");
@@ -248,6 +248,7 @@ test("admin can manage products and customers can order within stock", async () 
   }, customerToken);
   assert.equal(order.response.status, 201);
   assert.equal(order.body.total, 50000);
+  assert.equal(Object.hasOwn(order.body.items[0], "size"), false);
   assert.equal((await store.getProduct(created.body.id)).stock, 1);
 
   const outOfStock = await request("/api/orders", {
@@ -279,4 +280,65 @@ test("admin can manage products and customers can order within stock", async () 
 
   const stats = await request("/api/admin/stats", {}, adminToken);
   assert.equal(stats.body.orders, 1);
+});
+
+test("clothing sizes persist in carts and orders while accessories stay size-free", async () => {
+  const clothing = await store.createProduct({
+    name: "Sized Hoodie", category: "Өдөр тутмын (Casual)", description: "Test clothing",
+    price: 50000, imageUrl: "/images/test-jacket.jpg", badge: "", stock: 4, featured: false
+  });
+  const accessory = await store.createProduct({
+    name: "Test Bag", category: "Аксессуар", description: "Test accessory",
+    price: 25000, imageUrl: "/images/test-bag.jpg", badge: "", stock: 4, featured: false
+  });
+  const shipping = { name: "Test Customer", phone: "99112233", address: "Ulaanbaatar, district 1" };
+  const orderRequest = (item) => request("/api/orders", {
+    method: "POST",
+    body: JSON.stringify({ items: [item], shipping })
+  }, customerToken);
+
+  assert.equal((await orderRequest({ productId: clothing.id, quantity: 1 })).response.status, 400);
+  assert.equal((await orderRequest({ productId: clothing.id, quantity: 1, size: "XXL" })).response.status, 400);
+
+  const cartId = randomUUID();
+  const clothingLines = ["S", "M", "L", "XL"].map((size) => ({
+    id: randomUUID(), productId: clothing.id, quantity: 1, size
+  }));
+  const clothingLineId = clothingLines[0].id;
+  const accessoryLineId = randomUUID();
+  const invalidCart = await request(`/api/cart/${cartId}`, {
+    method: "PUT",
+    body: JSON.stringify({ items: [{ id: clothingLineId, productId: clothing.id, quantity: 1 }] })
+  });
+  assert.equal(invalidCart.response.status, 400);
+
+  const savedCart = await request(`/api/cart/${cartId}`, {
+    method: "PUT",
+    body: JSON.stringify({
+      items: [...clothingLines, { id: accessoryLineId, productId: accessory.id, quantity: 2 }]
+    })
+  });
+  assert.equal(savedCart.response.status, 200);
+  assert.deepEqual(savedCart.body.items, [...clothingLines, { id: accessoryLineId, productId: accessory.id, quantity: 2 }]);
+  const storedCart = await request(`/api/cart/${cartId}`);
+  assert.deepEqual(storedCart.body.items, savedCart.body.items);
+  assert.deepEqual((await store.snapshot()).carts.find((cart) => cart.id === cartId).items, savedCart.body.items);
+
+  const removed = await request(`/api/cart/${cartId}/items/${clothingLineId}`, { method: "DELETE" });
+  assert.equal(removed.response.status, 204);
+  const remaining = await request(`/api/cart/${cartId}`);
+  assert.deepEqual(remaining.body.items, [...clothingLines.slice(1), { id: accessoryLineId, productId: accessory.id, quantity: 2 }]);
+
+  const invalidAccessorySize = await request(`/api/cart/${cartId}`, {
+    method: "PUT",
+    body: JSON.stringify({ items: [{ id: accessoryLineId, productId: accessory.id, quantity: 1, size: "M" }] })
+  });
+  assert.equal(invalidAccessorySize.response.status, 400);
+
+  const order = await orderRequest({ productId: clothing.id, quantity: 1, size: "XL" });
+  assert.equal(order.response.status, 201);
+  assert.equal(order.body.items[0].size, "XL");
+  const listedOrders = await request("/api/orders", {}, customerToken);
+  assert.equal(listedOrders.body.find((item) => item.id === order.body.id).items[0].size, "XL");
+  assert.equal((await store.snapshot()).orders.find((item) => item.id === order.body.id).items[0].size, "XL");
 });

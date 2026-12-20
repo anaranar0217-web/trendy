@@ -13,7 +13,14 @@ const mailer = require("./mailer");
 const PORT = Number(process.env.PORT || 3000);
 const JWT_SECRET = process.env.JWT_SECRET || "local-development-secret-change-before-deploying";
 const ORDER_STATUSES = ["Шинэ", "Бэлтгэж байна", "Хүргэлтэд гарсан", "Хүргэгдсэн", "Цуцалсан"];
+const CLOTHING_CATEGORY_PATTERN = /хувцас|өмд|цамц|юбк|даашинз|пальто|хүрэм|casual|apparel|clothing|pants|shirt|dress/i;
+const VALID_SIZES = new Set(["S", "M", "L", "XL"]);
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function isClothingProduct(product) {
+  return CLOTHING_CATEGORY_PATTERN.test(String(product?.category || ""));
+}
 
 function createApp(store) {
   const app = express();
@@ -195,6 +202,64 @@ function createApp(store) {
     }
   });
   app.get("/api/auth/me", authenticate, (req, res) => res.json({ user: req.user }));
+  app.get("/api/cart/:cartId", async (req, res, next) => {
+    try {
+      if (!UUID_PATTERN.test(req.params.cartId)) return res.status(400).json({ error: "Сагсны дугаар буруу байна." });
+      return res.json({ items: await store.getCart(req.params.cartId) });
+    } catch (error) {
+      return next(error);
+    }
+  });
+  app.put("/api/cart/:cartId", async (req, res, next) => {
+    try {
+      if (!UUID_PATTERN.test(req.params.cartId)) return res.status(400).json({ error: "Сагсны дугаар буруу байна." });
+      const { items } = req.body;
+      if (!Array.isArray(items) || items.length > 50) {
+        return res.status(400).json({ error: "Сагсны мэдээлэл буруу байна." });
+      }
+      const lineIds = new Set();
+      const cleanItems = [];
+      for (const item of items) {
+        if (!item || typeof item !== "object" || Array.isArray(item)) {
+          return res.status(400).json({ error: "Сагсны барааны мэдээлэл буруу байна." });
+        }
+        const id = String(item.id || "");
+        const productId = String(item.productId || "");
+        const quantity = Number(item.quantity);
+        const product = await store.getProduct(productId);
+        if (!UUID_PATTERN.test(id) || lineIds.has(id) || !productId || productId.length > 64 ||
+            !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 99 || !product) {
+          return res.status(400).json({ error: "Сагсны барааны мэдээлэл буруу байна." });
+        }
+        lineIds.add(id);
+        if (isClothingProduct(product)) {
+          if (!VALID_SIZES.has(item.size)) return res.status(400).json({ error: "Хувцасны хэмжээг S, M, L, XL сонгоно уу." });
+          cleanItems.push({ id, productId, quantity, size: item.size });
+        } else {
+          if (item.size != null && item.size !== "") {
+            return res.status(400).json({ error: "Хувцас биш бараанд хэмжээ сонгохгүй." });
+          }
+          cleanItems.push({ id, productId, quantity });
+        }
+      }
+      return res.json({ items: await store.saveCart(req.params.cartId, cleanItems) });
+    } catch (error) {
+      return next(error);
+    }
+  });
+  app.delete("/api/cart/:cartId/items/:lineId", async (req, res, next) => {
+    try {
+      if (!UUID_PATTERN.test(req.params.cartId) || !UUID_PATTERN.test(req.params.lineId)) {
+        return res.status(400).json({ error: "Сагсны мэдээлэл буруу байна." });
+      }
+      if (!(await store.removeCartItem(req.params.cartId, req.params.lineId))) {
+        return res.status(404).json({ error: "Сагсны бараа олдсонгүй." });
+      }
+      return res.status(204).end();
+    } catch (error) {
+      return next(error);
+    }
+  });
   app.get("/api/orders", authenticate, async (req, res, next) => {
     try {
       res.json(await store.listOrders(req.user.role === "admin" ? null : req.user.id));
@@ -215,14 +280,26 @@ function createApp(store) {
       }
       const cleanItems = [];
       for (const item of items) {
+        if (!item || typeof item !== "object" || Array.isArray(item)) {
+          return res.status(400).json({ error: "Сагсны барааны мэдээлэл буруу байна." });
+        }
         const productId = String(item.productId || "");
         const quantity = Number(item.quantity);
         if (!productId || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 99) {
           return res.status(400).json({ error: "Сагсны барааны мэдээлэл буруу байна." });
         }
-        const existing = cleanItems.find((line) => line.productId === productId);
+        const product = await store.getProduct(productId);
+        const size = item.size == null ? "" : String(item.size);
+        if (isClothingProduct(product) ? !VALID_SIZES.has(size) : size !== "") {
+          return res.status(400).json({
+            error: isClothingProduct(product)
+              ? "Хувцасны хэмжээг S, M, L, XL сонгоно уу."
+              : "Хувцас биш бараанд хэмжээ сонгохгүй."
+          });
+        }
+        const existing = cleanItems.find((line) => line.productId === productId && (line.size || "") === size);
         if (existing) existing.quantity += quantity;
-        else cleanItems.push({ productId, quantity });
+        else cleanItems.push({ productId, quantity, ...(size ? { size } : {}) });
       }
       if (cleanItems.some((item) => item.quantity > 99)) {
         return res.status(400).json({ error: "Нэг бараанаас 99-өөс олон захиалах боломжгүй." });
