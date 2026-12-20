@@ -280,3 +280,57 @@ test("admin can manage products and customers can order within stock", async () 
   const stats = await request("/api/admin/stats", {}, adminToken);
   assert.equal(stats.body.orders, 1);
 });
+
+test("clothing orders require a supported size and keep different sizes distinct", async () => {
+  const shirt = await request("/api/admin/products", {
+    method: "POST",
+    body: JSON.stringify({
+      name: "Test Jacket", category: "Гадуур хувцас", description: "",
+      price: 20000, imageUrl: "", badge: "", stock: 5, featured: false
+    })
+  }, adminToken);
+  assert.equal(shirt.response.status, 201);
+
+  const accessory = await request("/api/admin/products", {
+    method: "POST",
+    body: JSON.stringify({
+      name: "Test Bracelet", category: "Аксессуар", description: "",
+      price: 5000, imageUrl: "", badge: "", stock: 5, featured: false
+    })
+  }, adminToken);
+  assert.equal(accessory.response.status, 201);
+
+  const shipping = { name: "Test Customer", phone: "99112233", address: "Ulaanbaatar, district 1" };
+  const missingSize = await request("/api/orders", {
+    method: "POST",
+    body: JSON.stringify({ items: [{ productId: shirt.body.id, quantity: 1 }], shipping })
+  }, customerToken);
+  assert.equal(missingSize.response.status, 400);
+
+  const invalidSize = await request("/api/orders", {
+    method: "POST",
+    body: JSON.stringify({ items: [{ productId: shirt.body.id, size: "XXL", quantity: 1 }], shipping })
+  }, customerToken);
+  assert.equal(invalidSize.response.status, 400);
+
+  const order = await request("/api/orders", {
+    method: "POST",
+    body: JSON.stringify({
+      items: [
+        { productId: shirt.body.id, size: "S", quantity: 1 },
+        { productId: shirt.body.id, size: "S", quantity: 1 },
+        { productId: shirt.body.id, size: "L", quantity: 1 },
+        { productId: accessory.body.id, quantity: 1 }
+      ],
+      shipping
+    })
+  }, customerToken);
+  assert.equal(order.response.status, 201);
+  assert.deepEqual(order.body.items.map((item) => [item.name, item.size, item.quantity]), [
+    ["Test Jacket", "S", 2],
+    ["Test Jacket", "L", 1],
+    ["Test Bracelet", null, 1]
+  ]);
+  const savedOrder = (await store.listOrders()).find((item) => item.id === order.body.id);
+  assert.deepEqual(savedOrder.items.map((item) => item.size), ["S", "L", null]);
+});
