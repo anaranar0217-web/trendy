@@ -10,6 +10,21 @@ const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (character
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
 })[character]);
 const imageFallback = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 500'%3E%3Crect width='400' height='500' fill='%23171719'/%3E%3Cpath d='M140 230h120v180H140z' fill='%235b5b60'/%3E%3C/svg%3E";
+const clothingCategoryPattern = /хувцас|өмд|цамц|юбк|даашинз|пальто|хүрэм|casual|apparel|clothing|pants|shirt|dress/i;
+const clothingSizes = ["S", "M", "L", "XL"];
+
+function isClothingProduct(product) {
+  return clothingCategoryPattern.test(String(product?.category || ""));
+}
+
+function readCartId() {
+  let id = localStorage.getItem("trendy-cart-id");
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id || "")) {
+    id = crypto.randomUUID();
+    localStorage.setItem("trendy-cart-id", id);
+  }
+  return id;
+}
 
 const state = {
   products: [],
@@ -27,15 +42,27 @@ const state = {
   passwordResetToken: null,
   authMode: "login",
   pendingCheckout: false,
+  cartId: readCartId(),
   toastTimer: null
 };
 
 function readCart() {
   try {
     const stored = JSON.parse(localStorage.getItem("trendy-cart") || "{}");
-    return stored && typeof stored === "object" && !Array.isArray(stored) ? stored : {};
+    if (Array.isArray(stored)) {
+      return stored.filter((line) =>
+        line && typeof line === "object" && !Array.isArray(line) &&
+        typeof line.id === "string" && typeof line.productId === "string"
+      );
+    }
+    if (!stored || typeof stored !== "object") return [];
+    return Object.entries(stored).map(([productId, quantity]) => ({
+      id: crypto.randomUUID(),
+      productId,
+      quantity: Number(quantity)
+    }));
   } catch {
-    return {};
+    return [];
   }
 }
 
@@ -95,6 +122,21 @@ async function loadStore() {
     ]);
     state.products = products;
     state.categories = categories;
+    let cartLoaded = false;
+    let savedCart;
+    try {
+      savedCart = await api(`/api/cart/${encodeURIComponent(state.cartId)}`);
+      cartLoaded = true;
+    } catch (error) {
+      showToast(error.message);
+    }
+    if (cartLoaded) state.cart = savedCart.items.length || !state.cart.length ? savedCart.items : state.cart;
+    state.cart = state.cart.filter((line) => {
+      const product = products.find((item) => item.id === line.productId);
+      if (!product || !Number(line.quantity) || (isClothingProduct(product) && !clothingSizes.includes(line.size))) return false;
+      if (!isClothingProduct(product)) delete line.size;
+      return true;
+    });
     state.heroImage = settings.heroImage;
     delete $("#hero-image").dataset.fallback;
     $("#hero-image").src = resolveImageUrl(state.heroImage);
@@ -103,6 +145,8 @@ async function loadStore() {
     renderFilters();
     renderProducts();
     renderCart();
+    saveCart();
+    if (cartLoaded) await persistCart().catch((error) => showToast(error.message));
     if (state.user?.role === "admin" && !$("#admin-section").hidden) await loadAdmin();
   } catch (error) {
     showToast(error.message);
@@ -177,6 +221,7 @@ function renderProducts() {
         <div><p class="product-category">${escapeHtml(product.category)}</p><h3 class="product-name">${escapeHtml(product.name)}</h3><p class="product-stock">${Number(product.stock) < 1 ? "Түр дууссан" : "Бэлэн байгаа"}</p></div>
         <p class="product-price">${money(product.price)}</p>
       </div>
+      ${isClothingProduct(product) ? `<label class="product-size-picker">Хэмжээ<select data-product-size="${escapeHtml(product.id)}" aria-label="${escapeHtml(product.name)} хэмжээ сонгох" required><option value="">Сонгох</option>${clothingSizes.map((size) => `<option value="${size}">${size}</option>`).join("")}</select></label>` : ""}
     </article>`).join("");
   const scrollBehavior = grid.style.scrollBehavior;
   grid.style.scrollBehavior = "auto";
@@ -202,32 +247,36 @@ function updateProductCarouselControls() {
 }
 
 function renderCartCount() {
-  const count = Object.values(state.cart).reduce((sum, quantity) => sum + Number(quantity || 0), 0);
+  const count = state.cart.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
   $("#cart-count").textContent = String(count);
   $("#cart-count").setAttribute("aria-label", `${count} бараа`);
   $("#cart-title-count").textContent = count ? `(${count})` : "";
 }
 
 function cartLines() {
-  return Object.entries(state.cart)
-    .map(([productId, quantity]) => {
-      const product = state.products.find((item) => item.id === productId);
-      return product && Number(quantity) > 0 ? { product, quantity: Math.min(Number(quantity), Number(product.stock)) } : null;
+  return state.cart
+    .map((item) => {
+      const product = state.products.find((candidate) => candidate.id === item.productId);
+      return product && Number(item.quantity) > 0 ? { ...item, product, quantity: Math.min(Number(item.quantity), Number(product.stock)) } : null;
     })
     .filter((line) => line && line.quantity > 0);
 }
 
 function renderCart() {
   const lines = cartLines();
-  const knownProducts = new Set(state.products.map((product) => product.id));
-  for (const id of Object.keys(state.cart)) {
-    if (!knownProducts.has(id) || Number(state.cart[id]) < 1) delete state.cart[id];
-    else {
-      const product = state.products.find((item) => item.id === id);
-      state.cart[id] = Math.min(Number(state.cart[id]), Number(product.stock));
-      if (state.cart[id] < 1) delete state.cart[id];
+  const lineIds = new Set(lines.map((line) => line.id));
+  state.cart = state.cart.filter((line) => lineIds.has(line.id));
+  let cartChanged = state.cart.length !== lineIds.size;
+  for (const line of lines) {
+    const quantity = Math.min(line.quantity, Number(line.product.stock));
+    const storedLine = state.cart.find((item) => item.id === line.id);
+    if (storedLine.quantity !== quantity) {
+      storedLine.quantity = quantity;
+      cartChanged = true;
     }
+    line.quantity = quantity;
   }
+  if (cartChanged) persistCart().catch((error) => showToast(error.message));
   saveCart();
   const root = $("#cart-content");
   if (!lines.length) {
@@ -236,15 +285,17 @@ function renderCart() {
   }
   const total = lines.reduce((sum, line) => sum + Number(line.product.price) * line.quantity, 0);
   root.innerHTML = `
-    <div class="cart-list">${lines.map(({ product, quantity }) => `
+    <div class="cart-list">${lines.map(({ id, product, quantity, size }) => `
       <article class="cart-item">
         <img src="${escapeHtml(resolveImageUrl(product.imageUrl))}" alt="${escapeHtml(product.name)}">
         <div><h3>${escapeHtml(product.name)}</h3><small>${escapeHtml(product.category)}</small>
+          ${size ? `<small class="cart-item-size">Хэмжээ: ${escapeHtml(size)}</small>` : ""}
           <div class="quantity-control">
-            <button type="button" aria-label="Хасах" data-cart-change="${escapeHtml(product.id)}" data-quantity="-1">−</button>
+            <button type="button" aria-label="Хасах" data-cart-change="${escapeHtml(id)}" data-quantity="-1">−</button>
             <span>${quantity}</span>
-            <button type="button" aria-label="Нэмэх" data-cart-change="${escapeHtml(product.id)}" data-quantity="1" ${quantity >= product.stock ? "disabled" : ""}>+</button>
+            <button type="button" aria-label="Нэмэх" data-cart-change="${escapeHtml(id)}" data-quantity="1" ${quantity >= product.stock ? "disabled" : ""}>+</button>
           </div>
+          <button type="button" class="cart-remove" data-cart-remove="${escapeHtml(id)}">Устгах</button>
         </div>
         <strong class="cart-item-price">${money(product.price * quantity)}</strong>
       </article>`).join("")}</div>
@@ -262,16 +313,34 @@ function renderCart() {
       <div class="cart-login-note">Захиалгаа баталгаажуулахын тулд бүртгэлдээ нэвтэрнэ үү.<br><br><button class="button button-dark button-full" id="checkout-login">Нэвтэрч үргэлжлүүлэх</button></div>`}`;
 }
 
-function addToCart(productId) {
+async function persistCart() {
+  await api(`/api/cart/${encodeURIComponent(state.cartId)}`, {
+    method: "PUT",
+    body: JSON.stringify({ items: state.cart })
+  });
+}
+
+async function addToCart(productId, size) {
   const product = state.products.find((item) => item.id === productId);
   if (!product || product.stock < 1) return;
-  const next = Number(state.cart[productId] || 0) + 1;
-  if (next > product.stock) {
+  if (isClothingProduct(product) && !clothingSizes.includes(size)) {
+    showToast("Хувцасны хэмжээг эхлээд сонгоно уу.");
+    return;
+  }
+  const selectedSize = isClothingProduct(product) ? size : undefined;
+  const totalQuantity = state.cart
+    .filter((line) => line.productId === productId)
+    .reduce((sum, line) => sum + Number(line.quantity), 0);
+  if (totalQuantity + 1 > product.stock) {
     showToast("Энэ барааны үлдэгдэл хүрэлцэхгүй байна.");
     return;
   }
-  state.cart[productId] = next;
+  const existing = state.cart.find((line) => line.productId === productId && (line.size || "") === (selectedSize || ""));
+  if (existing) existing.quantity += 1;
+  else state.cart.push({ id: crypto.randomUUID(), productId, quantity: 1, ...(selectedSize ? { size: selectedSize } : {}) });
   saveCart();
+  renderCartCount();
+  await persistCart();
   showToast(`${product.name} сагсанд нэмэгдлээ.`);
 }
 
@@ -312,7 +381,7 @@ async function loadAccount() {
     const orders = await api("/api/orders");
     $("#account-orders").innerHTML = orders.length ? `<h3 class="admin-subheading">Захиалгын түүх</h3>${orders.map((order) => `
       <article class="account-order"><div class="account-order-top"><strong>№ ${escapeHtml(order.id.slice(0, 8).toUpperCase())}</strong><span>${escapeHtml(order.status)}</span><strong>${money(order.total)}</strong></div>
-      <p>${order.items.map((item) => `${escapeHtml(item.name)} × ${Number(item.quantity)}`).join("<br>")}<br>${new Intl.DateTimeFormat("mn-MN", { dateStyle: "medium" }).format(new Date(order.createdAt))}</p></article>`).join("")}` : `<p class="modal-intro">Одоогоор захиалгын түүх алга байна.</p>`;
+      <p>${order.items.map((item) => `${escapeHtml(item.name)}${item.size ? ` (${escapeHtml(item.size)})` : ""} × ${Number(item.quantity)}`).join("<br>")}<br>${new Intl.DateTimeFormat("mn-MN", { dateStyle: "medium" }).format(new Date(order.createdAt))}</p></article>`).join("")}` : `<p class="modal-intro">Одоогоор захиалгын түүх алга байна.</p>`;
   } catch (error) {
     $("#account-orders").innerHTML = `<p class="form-message">${escapeHtml(error.message)}</p>`;
   }
@@ -335,7 +404,7 @@ async function loadAdmin() {
   $("#admin-orders").innerHTML = orders.length ? orders.map((order) => `
     <tr><td>#${escapeHtml(order.id.slice(0, 8).toUpperCase())}<br>${new Intl.DateTimeFormat("mn-MN", { dateStyle: "medium" }).format(new Date(order.createdAt))}</td>
     <td>${escapeHtml(order.customerName || "Харилцагч")}<br>${escapeHtml(order.customerEmail || "")}<br>${escapeHtml(order.shipping.phone || "")}</td>
-    <td>${order.items.map((item) => `${escapeHtml(item.name)} × ${Number(item.quantity)}`).join("<br>")}</td>
+    <td>${order.items.map((item) => `${escapeHtml(item.name)}${item.size ? ` (${escapeHtml(item.size)})` : ""} × ${Number(item.quantity)}`).join("<br>")}</td>
     <td>${money(order.total)}</td><td><select aria-label="Захиалгын төлөв" data-order-status="${escapeHtml(order.id)}">
       ${["Шинэ", "Бэлтгэж байна", "Хүргэлтэд гарсан", "Хүргэгдсэн", "Цуцалсан"].map((status) => `<option ${status === order.status ? "selected" : ""}>${status}</option>`).join("")}</select></td></tr>`).join("") : `<tr><td colspan="5">Одоогоор захиалга алга.</td></tr>`;
   renderAdminProducts(products);
@@ -517,7 +586,12 @@ document.addEventListener("click", async (event) => {
     renderFilters();
     renderProducts();
   } else if (target.matches("[data-add-product]")) {
-    addToCart(target.dataset.addProduct);
+    const size = $$("[data-product-size]").find((picker) => picker.dataset.productSize === target.dataset.addProduct)?.value;
+    try {
+      await addToCart(target.dataset.addProduct, size);
+    } catch (error) {
+      showToast(error.message);
+    }
   } else if (target.matches("[data-category]")) {
     state.category = target.dataset.category;
     renderFilters();
@@ -573,11 +647,34 @@ document.addEventListener("click", async (event) => {
     } catch (error) {
       showToast(error.message);
     }
+  } else if (target.matches("[data-cart-remove]")) {
+    try {
+      await api(`/api/cart/${encodeURIComponent(state.cartId)}/items/${encodeURIComponent(target.dataset.cartRemove)}`, { method: "DELETE" });
+      state.cart = state.cart.filter((line) => line.id !== target.dataset.cartRemove);
+      saveCart();
+      renderCart();
+    } catch (error) {
+      showToast(error.message);
+    }
   } else if (target.matches("[data-cart-change]")) {
-    const id = target.dataset.cartChange;
-    state.cart[id] = Number(state.cart[id] || 0) + Number(target.dataset.quantity);
-    if (state.cart[id] < 1) delete state.cart[id];
+    const line = state.cart.find((item) => item.id === target.dataset.cartChange);
+    if (!line) return;
+    const product = state.products.find((item) => item.id === line.productId);
+    const nextQuantity = Number(line.quantity) + Number(target.dataset.quantity);
+    const totalQuantity = state.cart.filter((item) => item.productId === line.productId)
+      .reduce((sum, item) => sum + Number(item.quantity), 0);
+    if (nextQuantity > line.quantity && totalQuantity >= Number(product?.stock)) {
+      showToast("Энэ барааны үлдэгдэл хүрэлцэхгүй байна.");
+      return;
+    }
+    if (nextQuantity < 1) state.cart = state.cart.filter((item) => item.id !== line.id);
+    else line.quantity = nextQuantity;
     saveCart();
+    try {
+      await persistCart();
+    } catch (error) {
+      showToast(error.message);
+    }
     renderCart();
   } else if (target.matches("[data-auth-mode]")) {
     setAuthMode(target.dataset.authMode);
@@ -687,12 +784,17 @@ document.addEventListener("submit", async (event) => {
     const message = $("#checkout-message");
     message.textContent = "";
     const shipping = Object.fromEntries(new FormData(form));
-    const items = cartLines().map(({ product, quantity }) => ({ productId: product.id, quantity }));
+    const items = cartLines().map(({ product, quantity, size }) => ({
+      productId: product.id,
+      quantity,
+      ...(size ? { size } : {})
+    }));
     try {
       const order = await api("/api/orders", { method: "POST", body: JSON.stringify({ items, shipping }) });
-      state.cart = {};
+      state.cart = [];
       saveCart();
       renderCart();
+      persistCart().catch((error) => showToast(error.message));
       $("#cart-modal").close();
       showToast(`Захиалга #${order.id.slice(0, 8).toUpperCase()} амжилттай баталгаажлаа!`);
       await loadStore();

@@ -210,6 +210,7 @@ class Store {
         setting_value TEXT NOT NULL,
         updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
       )`);
+      await this.initCartStorage();
       await this.migratePasswordResetExpiry();
       this.mysqlSchema = "standard";
       await this.refreshLegacyStarterProducts();
@@ -224,7 +225,7 @@ class Store {
     try {
       await fs.access(DATA_FILE);
     } catch {
-      await this.writeState({ users: [], products: starterProducts, orders: [] });
+      await this.writeState({ users: [], products: starterProducts, orders: [], carts: [] });
     }
     await this.refreshLegacyStarterProducts();
   }
@@ -239,6 +240,7 @@ class Store {
 
     await addColumn("products", "badge", "VARCHAR(40) NULL");
     await addColumn("products", "featured", "BOOLEAN NOT NULL DEFAULT FALSE");
+    await addColumn("order_items", "size", "VARCHAR(2) NULL");
     await addColumn("orders", "shipping", "TEXT NULL");
     await addColumn("orders", "store_status", "VARCHAR(32) NULL");
     await this.pool.query(
@@ -267,6 +269,7 @@ class Store {
       updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
     await this.migratePasswordResetExpiry();
+    await this.initCartStorage();
     const [rows] = await this.pool.query("SELECT COUNT(*) AS count FROM products");
     if (Number(rows[0].count) === 0) {
       for (const product of starterProductDetails) await this.createProduct(product);
@@ -306,6 +309,14 @@ class Store {
        WHERE expires_at BETWEEN 20000101000000 AND 99991231235959`
     );
     await this.pool.query("DELETE FROM password_resets WHERE expires_at=0 OR expires_at<?", [Date.now()]);
+  }
+
+  async initCartStorage() {
+    await this.pool.query(`CREATE TABLE IF NOT EXISTS carts (
+      id CHAR(36) PRIMARY KEY,
+      items JSON NOT NULL,
+      updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    )`);
   }
 
   async refreshLegacyStarterProducts() {
@@ -384,6 +395,70 @@ class Store {
     });
     this.queue = operation.catch(() => {});
     return operation;
+  }
+
+  async getCart(id) {
+    if (this.mysql) {
+      const [rows] = await this.pool.execute("SELECT items FROM carts WHERE id=?", [id]);
+      if (!rows.length) return [];
+      return typeof rows[0].items === "string" ? JSON.parse(rows[0].items) : rows[0].items;
+    }
+    const state = await this.snapshot();
+    return state.carts?.find((cart) => cart.id === id)?.items || [];
+  }
+
+  async saveCart(id, items) {
+    if (this.mysql) {
+      await this.pool.execute(
+        `INSERT INTO carts (id,items) VALUES (?,?)
+         ON DUPLICATE KEY UPDATE items=VALUES(items)`,
+        [id, JSON.stringify(items)]
+      );
+      return items;
+    }
+    return this.mutate((state) => {
+      state.carts ||= [];
+      const cart = state.carts.find((item) => item.id === id);
+      if (cart) cart.items = items;
+      else state.carts.push({ id, items });
+      return items;
+    });
+  }
+
+  async removeCartItem(id, lineId) {
+    if (this.mysql) {
+      const connection = await this.pool.getConnection();
+      try {
+        await connection.beginTransaction();
+        const [rows] = await connection.execute("SELECT items FROM carts WHERE id=? FOR UPDATE", [id]);
+        if (!rows.length) {
+          await connection.rollback();
+          return false;
+        }
+        const items = typeof rows[0].items === "string" ? JSON.parse(rows[0].items) : rows[0].items;
+        const updatedItems = items.filter((item) => item.id !== lineId);
+        if (updatedItems.length === items.length) {
+          await connection.rollback();
+          return false;
+        }
+        await connection.execute("UPDATE carts SET items=? WHERE id=?", [JSON.stringify(updatedItems), id]);
+        await connection.commit();
+        return true;
+      } catch (error) {
+        await connection.rollback();
+        throw error;
+      } finally {
+        connection.release();
+      }
+    }
+    return this.mutate((state) => {
+      const cart = state.carts?.find((item) => item.id === id);
+      if (!cart) return false;
+      const items = cart.items.filter((item) => item.id !== lineId);
+      if (items.length === cart.items.length) return false;
+      cart.items = items;
+      return true;
+    });
   }
 
   async listProducts() {
@@ -670,7 +745,8 @@ class Store {
               name: product.name,
               price: Number(product.price),
               imageUrl: this.relationalImageFor(product),
-              quantity: requested.quantity
+              quantity: requested.quantity,
+              ...(requested.size ? { size: requested.size } : {})
             });
           }
           const total = orderItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
@@ -680,8 +756,8 @@ class Store {
           );
           for (const item of orderItems) {
             await connection.execute(
-              "INSERT INTO order_items (order_id,product_id,quantity,price) VALUES (?,?,?,?)",
-              [result.insertId, item.productId, item.quantity, item.price]
+              "INSERT INTO order_items (order_id,product_id,quantity,price,size) VALUES (?,?,?,?,?)",
+              [result.insertId, item.productId, item.quantity, item.price, item.size || null]
             );
           }
           await connection.commit();
@@ -717,7 +793,14 @@ class Store {
             throw error;
           }
           await connection.execute("UPDATE products SET stock=stock-? WHERE id=?", [requested.quantity, product.id]);
-          orderItems.push({ productId: product.id, name: product.name, price: Number(product.price), imageUrl: product.imageUrl, quantity: requested.quantity });
+          orderItems.push({
+            productId: product.id,
+            name: product.name,
+            price: Number(product.price),
+            imageUrl: product.imageUrl,
+            quantity: requested.quantity,
+            ...(requested.size ? { size: requested.size } : {})
+          });
         }
         const total = orderItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
         const id = randomUUID();
@@ -743,7 +826,14 @@ class Store {
           throw error;
         }
         product.stock -= requested.quantity;
-        return { productId: product.id, name: product.name, price: product.price, imageUrl: product.imageUrl, quantity: requested.quantity };
+        return {
+          productId: product.id,
+          name: product.name,
+          price: product.price,
+          imageUrl: product.imageUrl,
+          quantity: requested.quantity,
+          ...(requested.size ? { size: requested.size } : {})
+        };
       });
       const order = {
         id: randomUUID(), userId, items: orderItems, shipping,
@@ -770,7 +860,7 @@ class Store {
         if (!rows.length) return [];
         const orderIds = rows.map((row) => row.id);
         const [items] = await this.pool.query(
-          `SELECT oi.order_id AS orderId,oi.product_id AS productId,oi.quantity,oi.price,
+          `SELECT oi.order_id AS orderId,oi.product_id AS productId,oi.quantity,oi.price,oi.size,
                   p.name,p.image_url AS imageUrl
            FROM order_items oi LEFT JOIN products p ON p.id=oi.product_id
            WHERE oi.order_id IN (?) ORDER BY oi.id`,
@@ -784,7 +874,8 @@ class Store {
             name: item.name || "Бараа",
             price: Number(item.price),
             imageUrl: this.relationalImageFor({ name: item.name || "", category: "", imageUrl: item.imageUrl }),
-            quantity: Number(item.quantity)
+            quantity: Number(item.quantity),
+            ...(item.size ? { size: item.size } : {})
           });
         }
         return rows.map((row) => {
