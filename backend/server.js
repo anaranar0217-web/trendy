@@ -214,15 +214,18 @@ function createApp(store) {
         return res.status(400).json({ error: "Хүргэлтийн мэдээллээ бүрэн бөглөнө үү." });
       }
       const cleanItems = [];
+      const allowedSizes = ["S", "M", "L", "XL"];
       for (const item of items) {
         const productId = String(item.productId || "");
         const quantity = Number(item.quantity);
-        if (!productId || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 99) {
+        const size = item.size == null ? null : String(item.size).trim() || null;
+        if (!productId || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 99 ||
+            (size && !allowedSizes.includes(size))) {
           return res.status(400).json({ error: "Сагсны барааны мэдээлэл буруу байна." });
         }
-        const existing = cleanItems.find((line) => line.productId === productId);
+        const existing = cleanItems.find((line) => line.productId === productId && line.size === size);
         if (existing) existing.quantity += quantity;
-        else cleanItems.push({ productId, quantity });
+        else cleanItems.push({ productId, size, quantity });
       }
       if (cleanItems.some((item) => item.quantity > 99)) {
         return res.status(400).json({ error: "Нэг бараанаас 99-өөс олон захиалах боломжгүй." });
@@ -235,6 +238,7 @@ function createApp(store) {
       return res.status(201).json(order);
     } catch (error) {
       if (error.status === 409) return res.status(409).json({ error: error.message });
+      if (error.status === 400) return res.status(400).json({ error: error.message });
       return next(error);
     }
   });

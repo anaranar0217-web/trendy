@@ -4,6 +4,18 @@ const { randomUUID } = require("node:crypto");
 
 const DATA_FILE = process.env.TRENDY_DATA_FILE || path.join(__dirname, "data", "store.json");
 const DEFAULT_HERO_IMAGE = "/images/trendy-hero-art.jpg";
+const clothingCategories = new Set(["Гадуур хувцас", "Өмд"]);
+const clothingSizes = new Set(["S", "M", "L", "XL"]);
+
+function orderItemSize(product, requestedSize) {
+  if (!clothingCategories.has(product.category)) return null;
+  if (!clothingSizes.has(requestedSize)) {
+    const error = new Error("Хувцас захиалахын өмнө S, M, L эсвэл XL хэмжээг сонгоно уу.");
+    error.status = 400;
+    throw error;
+  }
+  return requestedSize;
+}
 
 const starterProductDetails = [
   {
@@ -241,6 +253,7 @@ class Store {
     await addColumn("products", "featured", "BOOLEAN NOT NULL DEFAULT FALSE");
     await addColumn("orders", "shipping", "TEXT NULL");
     await addColumn("orders", "store_status", "VARCHAR(32) NULL");
+    await addColumn("order_items", "size", "VARCHAR(8) NULL");
     await this.pool.query(
       `UPDATE orders SET store_status = CASE LOWER(COALESCE(status, ''))
          WHEN 'processing' THEN 'Бэлтгэж байна'
@@ -655,7 +668,8 @@ class Store {
           const orderItems = [];
           for (const requested of requestedItems) {
             const [rows] = await connection.execute(
-              "SELECT id,name,price,image_url AS imageUrl,stock FROM products WHERE id=? FOR UPDATE",
+              `SELECT p.id,p.name,p.price,p.image_url AS imageUrl,p.stock,c.name AS category
+               FROM products p LEFT JOIN categories c ON c.id=p.category_id WHERE p.id=? FOR UPDATE`,
               [requested.productId]
             );
             const product = rows[0];
@@ -664,12 +678,14 @@ class Store {
               error.status = 409;
               throw error;
             }
+            const size = orderItemSize(product, requested.size);
             await connection.execute("UPDATE products SET stock=stock-? WHERE id=?", [requested.quantity, product.id]);
             orderItems.push({
               productId: String(product.id),
               name: product.name,
               price: Number(product.price),
               imageUrl: this.relationalImageFor(product),
+              size,
               quantity: requested.quantity
             });
           }
@@ -680,8 +696,8 @@ class Store {
           );
           for (const item of orderItems) {
             await connection.execute(
-              "INSERT INTO order_items (order_id,product_id,quantity,price) VALUES (?,?,?,?)",
-              [result.insertId, item.productId, item.quantity, item.price]
+              "INSERT INTO order_items (order_id,product_id,quantity,price,size) VALUES (?,?,?,?,?)",
+              [result.insertId, item.productId, item.quantity, item.price, item.size]
             );
           }
           await connection.commit();
@@ -707,7 +723,7 @@ class Store {
         const orderItems = [];
         for (const requested of requestedItems) {
           const [rows] = await connection.execute(
-            "SELECT id,name,price,image_url AS imageUrl,stock FROM products WHERE id=? FOR UPDATE",
+            "SELECT id,name,category,price,image_url AS imageUrl,stock FROM products WHERE id=? FOR UPDATE",
             [requested.productId]
           );
           const product = rows[0];
@@ -716,8 +732,9 @@ class Store {
             error.status = 409;
             throw error;
           }
+          const size = orderItemSize(product, requested.size);
           await connection.execute("UPDATE products SET stock=stock-? WHERE id=?", [requested.quantity, product.id]);
-          orderItems.push({ productId: product.id, name: product.name, price: Number(product.price), imageUrl: product.imageUrl, quantity: requested.quantity });
+          orderItems.push({ productId: product.id, name: product.name, price: Number(product.price), imageUrl: product.imageUrl, size, quantity: requested.quantity });
         }
         const total = orderItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
         const id = randomUUID();
@@ -742,8 +759,9 @@ class Store {
           error.status = 409;
           throw error;
         }
+        const size = orderItemSize(product, requested.size);
         product.stock -= requested.quantity;
-        return { productId: product.id, name: product.name, price: product.price, imageUrl: product.imageUrl, quantity: requested.quantity };
+        return { productId: product.id, name: product.name, price: product.price, imageUrl: product.imageUrl, size, quantity: requested.quantity };
       });
       const order = {
         id: randomUUID(), userId, items: orderItems, shipping,
@@ -770,7 +788,7 @@ class Store {
         if (!rows.length) return [];
         const orderIds = rows.map((row) => row.id);
         const [items] = await this.pool.query(
-          `SELECT oi.order_id AS orderId,oi.product_id AS productId,oi.quantity,oi.price,
+          `SELECT oi.order_id AS orderId,oi.product_id AS productId,oi.quantity,oi.price,oi.size,
                   p.name,p.image_url AS imageUrl
            FROM order_items oi LEFT JOIN products p ON p.id=oi.product_id
            WHERE oi.order_id IN (?) ORDER BY oi.id`,
@@ -784,6 +802,7 @@ class Store {
             name: item.name || "Бараа",
             price: Number(item.price),
             imageUrl: this.relationalImageFor({ name: item.name || "", category: "", imageUrl: item.imageUrl }),
+            size: item.size || null,
             quantity: Number(item.quantity)
           });
         }

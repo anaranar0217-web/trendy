@@ -70,5 +70,5 @@ npm test
 
 - `GET /api/health`, `GET /api/categories`, `GET /api/products`
 - `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/forgot-password`, `POST /api/auth/reset-password`, `GET /api/auth/me`
-- `GET /api/orders`, `POST /api/orders`
+- `GET /api/orders`, `POST /api/orders` (хувцасны мөр бүрд `size: "S"`, `"M"`, `"L"` эсвэл `"XL"`; бусад бараанд хэмжээ шаардлагагүй)
 - Админ: `GET /api/admin/stats`, `POST/PUT/DELETE /api/admin/products`, `PATCH /api/admin/orders/:id`
